@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { parseCommand, runCommand, fromLoop, startInbox } from '../plugin/lib/inbox.mjs';
+import { parseCommand, runCommand, fromLoop, startInbox, askLoop } from '../plugin/lib/inbox.mjs';
 import { actions } from '../plugin/lib/notify.mjs';
 import { readTasks } from '../plugin/lib/workspace.mjs';
 import { workspace, task } from './helpers.mjs';
@@ -29,7 +29,9 @@ test('with one open question, a plain reply answers it; "haan" approves only whi
   assert.deepEqual(parseCommand('haan', d, { state: 'pending' }), { cmd: 'approve' });
   const two = doc([task('A-1', { status: 'needs-human' }), task('A-2', { status: 'needs-human' })]);
   assert.match(parseCommand('yes', two, { state: 'running' }).error, /Start your reply with the task id/);
-  assert.match(parseCommand('blah', doc([task('A-1')])).error, /Reply with/);
+  assert.deepEqual(parseCommand('Kitne percent kaam hogya h ??', doc([task('A-1')])), { cmd: 'status' });
+  assert.deepEqual(parseCommand('FE-04 ka kya scene hai bhai', doc([task('A-1')])), { cmd: 'ask', text: 'FE-04 ka kya scene hai bhai' });
+  assert.equal(parseCommand('triggered', doc([task('A-1')])), null, "ntfy's empty message is ignored");
 });
 
 test('runCommand answers a parked question and the task goes back to the queue', async () => {
@@ -77,4 +79,22 @@ test('startInbox polls ntfy, runs phone messages, skips its own, replies, and re
   assert.equal(posts.length, 1, 'one reply, nothing for our own message');
   assert.match(posts[0].init.body, /FE-03 goes back in the queue/);
   assert.equal(JSON.parse(readFileSync(join(ws, '.loop', 'inbox.json'), 'utf8')).since, 'm2');
+});
+
+test('status replies start with the percentage done', async () => {
+  const { ws } = workspace([task('A', { status: 'done' }), task('B'), task('C'), task('D')]);
+  assert.match(await runCommand(ws, { cmd: 'status' }), /^25% of tasks done \(1\/4\)/);
+});
+
+test('plain-language messages go to a small model, which may run safe commands but never skip or stop', async () => {
+  const { ws } = workspace([task('FE-03', { status: 'blocked' })]);
+  const say = (json) => async () => JSON.stringify(json);
+  assert.equal(await askLoop(ws, 'kaisa chal raha', { ask: say({ reply: 'Sab theek', command: null }) }), 'Sab theek');
+  const r = await askLoop(ws, 'FE-03 dobara try karo', { ask: say({ reply: 'Retrying', command: { cmd: 'retry', id: 'fe-03' } }) });
+  assert.match(r, /fresh tries/);
+  assert.equal(readTasks(ws).tasks[0].status, 'todo');
+  const s = await askLoop(ws, 'FE-03 hata do', { ask: say({ reply: 'Ok', command: { cmd: 'skip', id: 'FE-03' } }) });
+  assert.match(s, /Send "skip FE-03" yourself/);
+  assert.equal(readTasks(ws).tasks[0].status, 'todo', 'not skipped');
+  assert.match(await askLoop(ws, 'x', { ask: async () => null }), /Didn't get that/);
 });

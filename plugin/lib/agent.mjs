@@ -3,6 +3,7 @@ import { spawn } from 'node:child_process';
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { killTree } from './exec.mjs';
+import { tmpdir } from 'node:os';
 
 // Hooks and permissions that apply only to loop agents (passed with --settings),
 // so a person's normal Claude Code sessions are untouched.
@@ -146,4 +147,29 @@ function lastJson(text) {
     } catch {}
   }
   return null;
+}
+
+// One short question to a small model, no tools. Returns the answer text, or null.
+// It runs without the person's own settings, CLAUDE.md files, skills or MCP servers: cheap, and nothing to get lost in.
+export function askSmall({ prompt, system = 'Follow the instructions in the message exactly.', claudeBin = 'claude', timeoutMs = 90_000, budgetUsd = 0.05 }) {
+  return new Promise((resolve) => {
+    const args = ['-p', '--output-format', 'stream-json', '--verbose', '--model', 'haiku', '--max-budget-usd', String(budgetUsd), '--tools', '', '--system-prompt', system, '--setting-sources', '', '--disable-slash-commands', '--strict-mcp-config', '--no-session-persistence'];
+    const child = spawn(claudeBin, args, {
+      cwd: tmpdir(),
+      env: agentEnv(process.env),
+      stdio: ['pipe', 'pipe', 'ignore'],
+      detached: process.platform !== 'win32',
+    });
+    let out = '';
+    child.stdout.on('data', (b) => (out += b));
+    const timer = setTimeout(() => killTree(child), timeoutMs);
+    child.on('error', () => (clearTimeout(timer), resolve(null)));
+    child.on('close', () => {
+      clearTimeout(timer);
+      const r = jsonLines(out).reverse().find((e) => e.type === 'result');
+      resolve(r && !r.is_error && typeof r.result === 'string' ? r.result : null);
+    });
+    child.stdin.on('error', () => {});
+    child.stdin.end(prompt);
+  });
 }

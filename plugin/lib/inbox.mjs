@@ -6,6 +6,8 @@ import { join } from 'node:path';
 import { paths, readTasks, readJson, writeJsonAtomic, appendJsonl } from './workspace.mjs';
 import { answerTask, addTaskHint, addNote, skipTask, retryTask, requestStop, pauseLoop, resumeLoop, pauseTask, resumeTask, prioritizeTask, approve, heartbeat, pidAlive, statusText } from './commands.mjs';
 import { send } from './notify.mjs';
+import { buildState } from './monitor-state.mjs';
+import { askSmall } from './agent.mjs';
 
 export const HELP = [
   'Reply with:',
@@ -27,6 +29,7 @@ export function parseCommand(text, doc, hb) {
   const id = (s) => ids.get(String(s ?? '').toUpperCase())?.id;
   const asking = doc.tasks.filter((x) => x.status === 'needs-human');
   let m;
+  if (/^triggered$/i.test(t)) return null; // what ntfy sends for an empty message
   if (/^(status|\?|update|kya hal|kya chal raha|kitna hua)\b/i.test(t)) return { cmd: 'status' };
   if (/^(help|commands)$/i.test(t)) return { cmd: 'help' };
   if (YES.test(t) && (hb?.state === 'pending' || !asking.length)) return { cmd: 'approve' };
@@ -47,7 +50,8 @@ export function parseCommand(text, doc, hb) {
   // one open question: anything else is its answer
   if (asking.length === 1) return { cmd: 'answer', id: asking[0].id, text: t };
   if (asking.length > 1) return { error: `${asking.length} questions are open (${asking.map((x) => x.id).join(', ')}). Start your reply with the task id, e.g. "${asking[0].id} yes".` };
-  return { error: `Didn't get that.\n${HELP}` };
+  if (/percent|%|progress|kitna|kitne|kaha tak|kahan tak|kab tak|how far|how much/i.test(t)) return { cmd: 'status' };
+  return { cmd: 'ask', text: t };
 }
 
 // Run a parsed command; returns the reply text.
@@ -55,7 +59,8 @@ export async function runCommand(ws, c) {
   if (!c) return null;
   if (c.error) return c.error;
   switch (c.cmd) {
-    case 'status': return statusText(ws).slice(0, 900);
+    case 'status': return progressText(ws);
+    case 'ask': return askLoop(ws, c.text);
     case 'help': return HELP;
     case 'approve': {
       const hb = heartbeat(ws);
@@ -79,6 +84,44 @@ export async function runCommand(ws, c) {
     case 'hint': await addTaskHint(ws, c.id, c.text); return `Saved as a hint for ${c.id}; its next worker reads it.`;
     default: return HELP;
   }
+}
+
+// The progress line first (what people ask most), then the plain status.
+export function progressText(ws) {
+  let head = '';
+  try {
+    const st = buildState(ws), done = st.tasks.filter((x) => x.status === 'done').length, total = st.tasks.length;
+    head = `${total ? Math.round((done / total) * 100) : 0}% of tasks done (${done}/${total})` + (st.prd?.acceptanceTotal ? ` · PRD ${st.prd.pct}% (${st.prd.acceptanceDone}/${st.prd.acceptanceTotal} points)` : '') + '\n\n';
+  } catch {}
+  return (head + statusText(ws)).slice(0, 1000);
+}
+
+// Plain-language messages: a small model reads the run's status and either answers or picks a command.
+// It may not skip or stop on its own; for those it tells the person what to send.
+const SAFE = new Set(['status', 'pause', 'resume', 'pause-task', 'resume-task', 'retry', 'next', 'note', 'answer', 'hint', 'approve']);
+export async function askLoop(ws, text, { ask = askSmall } = {}) {
+  const prompt = `You answer messages a person sends from their phone about an autonomous coding loop. Reply in their language (Hinglish is fine), in at most 3 short lines.
+
+Current state of the run:
+${progressText(ws)}
+
+Commands you may run for them: status, pause, resume, pause-task <ID>, resume-task <ID>, retry <ID>, next <ID>, note <text>, answer <ID> <text>, hint <ID> <text>, approve.
+Never run skip or stop yourself; if they want that, tell them to send "skip <ID>" or "stop".
+
+Their message: ${JSON.stringify(text)}
+
+Answer with JSON only, no code fence: {"reply": "<your short answer>", "command": null} or {"reply": "<what you are doing>", "command": {"cmd": "<name>", "id": "<ID or null>", "text": "<text or null>"}}`;
+  const out = await ask({ prompt, system: 'You answer phone messages about a coding loop. Output JSON only, exactly in the shape asked.' });
+  if (!out) return `Didn't get that.\n${HELP}`;
+  let j;
+  try { j = JSON.parse(out.replace(/^```(?:json)?\s*|\s*```$/g, '').trim()); } catch { return out.slice(0, 600); }
+  const c = j.command;
+  if (!c?.cmd) return String(j.reply ?? '').slice(0, 600) || HELP;
+  if (!SAFE.has(c.cmd)) return `${j.reply ?? ''}\nSend "${c.cmd} ${c.id ?? ''}" yourself to do that.`.trim();
+  const doc = readTasks(ws), id = doc.tasks.find((x) => x.id.toUpperCase() === String(c.id ?? '').toUpperCase())?.id;
+  if (/-task$|^(retry|next|answer|hint)$/.test(c.cmd) && !id) return j.reply || HELP;
+  const done = await runCommand(ws, { cmd: c.cmd, id, text: c.text ?? '' });
+  return `${j.reply ?? ''}\n${done ?? ''}`.trim().slice(0, 900);
 }
 
 // Our own notifications and replies come back on the same topic: never treat them as commands.
