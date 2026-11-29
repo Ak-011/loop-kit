@@ -53,7 +53,12 @@ export function buildState(ws, { events = 120 } = {}) {
     counts: counts(doc),
     spentUsd: doc.spentUsd ?? 0,
     budget: cfg.budget,
-    tasks: doc.tasks.map(({ id, repo, title, status, attempts, question, blockedReason, spentUsd, commit, depends_on }) => ({
+    tasks: doc.tasks.map(({ id, repo, title, status, attempts, question, blockedReason, spentUsd, commit, depends_on, acceptance, verify, notes, details, summary }) => ({
+      acceptance: acceptance ?? [],
+      verify: verify ?? cfg.repos[repo]?.check ?? null,
+      notes: (notes ?? '').slice(-1500),
+      details: (details ?? '').slice(0, 1000),
+      summary: summary ?? '',
       id,
       repo,
       title,

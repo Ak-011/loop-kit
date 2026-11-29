@@ -1,12 +1,14 @@
 // Local live monitor: serves the page, pushes state every second over SSE, and runs
 // the watchdog that notifies when the loop dies or stalls. Binds to 127.0.0.1 only.
 import { createServer } from 'node:http';
+import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { buildState, watchdog, monitorShouldExit } from '../lib/monitor-state.mjs';
 import { paths, loadProject, loadUser } from '../lib/workspace.mjs';
 import { makeNotifier } from '../lib/notify.mjs';
+import { answerTask, addNote, skipTask, retryTask, requestStop, approve, heartbeat, pidAlive } from '../lib/commands.mjs';
 
 const PAGE = join(dirname(fileURLToPath(import.meta.url)), 'index.html');
 
@@ -29,12 +31,79 @@ export function startMonitor(ws, { port, host = '127.0.0.1', log = console.log, 
   const notify = makeNotifier({ user: loadUser(), cfg, ws });
   const listenPort = port ?? cfg.monitorPort;
   const clients = new Set();
+  // Actions need this token, which only the page we serve can read (same-origin), plus
+  // a matching Origin and Host. That stops other websites (CSRF) and DNS rebinding.
+  const token = randomBytes(24).toString('hex');
+  let allowedHosts = new Set();
+
+  const send = (res, code, body) => {
+    res.writeHead(code, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
+    res.end(JSON.stringify(body));
+  };
+  const tokenOk = (t) => typeof t === 'string' && t.length === token.length && timingSafeEqual(Buffer.from(t), Buffer.from(token));
+
+  function handleAction(req, res) {
+    const origin = req.headers.origin;
+    if (!origin || !allowedHosts.has(origin.replace(/^http:\/\//, '')) || !tokenOk(req.headers['x-loop-token'])) return send(res, 403, { error: 'forbidden' });
+    let raw = '';
+    req.on('data', (c) => {
+      raw += c;
+      if (raw.length > 10_000) req.destroy();
+    });
+    req.on('end', async () => {
+      let body;
+      try {
+        body = JSON.parse(raw || '{}');
+      } catch {
+        return send(res, 400, { error: 'invalid JSON' });
+      }
+      const { action, id } = body;
+      const text = typeof body.text === 'string' ? body.text.trim() : '';
+      if (text.length > 2000) return send(res, 400, { error: 'text is longer than 2000 characters' });
+      try {
+        switch (action) {
+          case 'answer':
+            if (!text) return send(res, 400, { error: 'the answer is empty' });
+            await answerTask(ws, String(id), text);
+            return send(res, 200, { ok: true, message: `${id} answered; the loop picks it up within ${cfg.pollSec}s` });
+          case 'note':
+            if (!text) return send(res, 400, { error: 'the note is empty' });
+            await addNote(ws, text);
+            return send(res, 200, { ok: true, message: 'Noted for every future worker' });
+          case 'skip':
+            await skipTask(ws, String(id), text);
+            return send(res, 200, { ok: true, message: `${id} skipped` });
+          case 'retry':
+            await retryTask(ws, String(id));
+            return send(res, 200, { ok: true, message: `${id} queued with fresh attempts` });
+          case 'approve': {
+            const hb = heartbeat(ws);
+            if (!hb || hb.state !== 'pending' || !pidAlive(hb.pid)) return send(res, 409, { error: 'the loop is not holding a plan' });
+            approve(ws);
+            return send(res, 200, { ok: true, message: 'Starting now' });
+          }
+          case 'stop':
+            requestStop(ws);
+            return send(res, 200, { ok: true, message: 'Stop requested; the loop stops before its next step' });
+          default:
+            return send(res, 400, { error: 'unknown action' });
+        }
+      } catch (e) {
+        return send(res, 400, { error: e.message });
+      }
+    });
+  }
 
   const server = createServer((req, res) => {
     const url = new URL(req.url, 'http://x');
+    if (!allowedHosts.has(req.headers.host)) {
+      res.writeHead(403);
+      return res.end('forbidden host');
+    }
+    if (url.pathname === '/api/action' && req.method === 'POST') return handleAction(req, res);
     if (url.pathname === '/') {
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-      return res.end(readFileSync(PAGE));
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Frame-Options': 'DENY' });
+      return res.end(readFileSync(PAGE, 'utf8').replace('<head>', `<head>\n<meta name="loop-token" content="${token}">`));
     }
     if (url.pathname === '/api/state') {
       res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
@@ -87,13 +156,17 @@ export function startMonitor(ws, { port, host = '127.0.0.1', log = console.log, 
   return new Promise((resolve, reject) => {
     server.on('error', reject);
     server.listen(listenPort, host, () => {
-      log(`loop-kit monitor: http://${host}:${listenPort}`);
+      const p = server.address().port;
+      allowedHosts = new Set([`127.0.0.1:${p}`, `localhost:${p}`]);
+      const url = `http://${host}:${p}`;
+      log(`loop-kit monitor: ${url}`);
       resolve({
-        url: `http://${host}:${listenPort}`,
+        url,
         close: () => {
           clearInterval(pump);
           clearInterval(dog);
           for (const c of clients) c.end();
+          server.closeAllConnections?.();
           server.close();
         },
       });

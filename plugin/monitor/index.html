@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Loop Monitor</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect x=%222%22 y=%222%22 width=%2212%22 height=%2212%22 rx=%222%22 fill=%22none%22 stroke=%22%23bf4520%22 stroke-width=%222%22/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -13,7 +14,7 @@
     --ink: #2d3142; --muted: #4f5d75; --soft: #5a6580;
     --rule: rgba(45,49,66,0.12); --rule-solid: #bfc0c0;
     --accent: #bf4520; --accent-tint: rgba(191,69,32,0.08); --link: #2e5aa8;
-    --store: rgba(45,49,66,0.05); --input: rgba(79,93,117,0.10);
+    --store: rgba(45,49,66,0.05); --input: rgba(79,93,117,0.10); --on-accent: #ffffff;
     --serif: 'Instrument Serif', Georgia, serif;
     --sans: 'Geist', system-ui, -apple-system, sans-serif;
     --mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -24,10 +25,11 @@
       --ink: #f5f5f5; --muted: #bfc0c0; --soft: #949eb2;
       --rule: rgba(245,245,245,0.12); --rule-solid: rgba(191,192,192,0.25);
       --accent: #f08a59; --accent-tint: rgba(240,138,89,0.10); --link: #739fdf;
-      --store: rgba(245,245,245,0.05); --input: rgba(191,192,192,0.10);
+      --store: rgba(245,245,245,0.05); --input: rgba(191,192,192,0.10); --on-accent: #111111;
     }
   }
   * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
   html, body { margin: 0; background: var(--paper); color: var(--ink); }
   body { font: 14px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
   .page { max-width: 1184px; margin: 0 auto; padding: 40px 32px 64px; display: grid; gap: 32px; }
@@ -125,6 +127,39 @@
 
   footer { border-top: 1px solid var(--rule); padding-top: 16px; display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; font: 11px/1 var(--mono); color: var(--soft); }
   .err { color: var(--accent); font-family: var(--mono); }
+
+  /* controls */
+  .btn { font: 500 10px/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; padding: 9px 12px; border: 1px solid var(--ink); border-radius: 4px; background: transparent; color: var(--ink); cursor: pointer; white-space: nowrap; }
+  .btn:hover { background: var(--store); }
+  .btn.solid { background: var(--ink); color: var(--paper); }
+  .btn.accent { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .btn.ghost-accent { border-color: var(--accent); color: var(--accent); }
+  .btn.sm { padding: 6px 9px; font-size: 9px; }
+  .btn.armed { border-style: dashed; }
+  .btn[disabled] { opacity: 0.45; cursor: default; }
+  .btn:focus-visible, textarea:focus-visible, input:focus-visible, tr.row:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+  textarea, input.text { width: 100%; font: 14px/1.45 var(--sans); color: var(--ink); background: var(--card); border: 1px solid var(--rule-solid); border-radius: 4px; padding: 10px 12px; }
+  textarea { resize: vertical; min-height: 64px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  .holdbar { display: inline-flex; gap: 8px; }
+  tr.row { cursor: pointer; }
+  tr.row:hover td, tr.open td { background: var(--store); }
+  tr.detail td { padding: 0 0 20px; background: var(--store); }
+  .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 32px; padding: 4px 16px 0; }
+  @media (max-width: 767px) { .detail-grid { grid-template-columns: 1fr; padding: 4px 0 0; } }
+  .detail-grid h4 { font: 500 9px/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--soft); margin: 0 0 8px; }
+  .detail-grid ul { margin: 0; padding-left: 18px; } .detail-grid li { margin: 2px 0; }
+  .detail-grid pre { font: 12px/1.5 var(--mono); white-space: pre-wrap; margin: 0; color: var(--muted); max-height: 220px; overflow: auto; }
+  td.act { white-space: nowrap; text-align: right; padding-right: 0; }
+  td.act .btn + .btn { margin-left: 6px; }
+  .notebox { display: flex; gap: 8px; margin-top: 20px; }
+  .filter { display: flex; gap: 10px; align-items: center; font: 12px/1 var(--mono); color: var(--muted); margin: 0 0 12px; }
+  .toast { position: fixed; right: 24px; bottom: 24px; max-width: min(380px, calc(100vw - 32px)); background: var(--card); border: 1px solid var(--ink); border-radius: 6px; padding: 12px 16px; font: 13px/1.4 var(--sans); z-index: 10; }
+  .toast.err { border-color: var(--accent); color: var(--accent); }
+  @media (max-width: 767px) {
+    td.act { grid-column: 1 / -1; order: 4; text-align: left; margin-top: 8px; }
+    .toast { right: 16px; bottom: 16px; }
+  }
 </style>
 </head>
 <body>
@@ -140,13 +175,15 @@
       <span>round <b id="round">–</b></span>
       <span>running <b id="elapsed">–</b></span>
       <b id="clock">–</b>
+      <button class="btn sm" id="stopBtn" data-act="stop" data-confirm="1" hidden>Stop loop</button>
     </div>
   </header>
 
   <section aria-label="Where the loop is">
     <p class="eyebrow">the round, live</p>
     <div class="figure" id="figure"></div>
-    <div class="now"><span class="task" id="nowTask"></span><span class="callout" id="nowNote"></span></div>
+    <div class="now"><span class="task" id="nowTask"></span><span class="callout" id="nowNote"></span>
+      <span class="holdbar" id="holdBar" hidden><button class="btn solid sm" data-act="approve">Start now</button><button class="btn sm" data-act="stop" data-confirm="1">Cancel plan</button></span></div>
   </section>
 
   <section class="ask" id="ask" hidden aria-live="polite">
@@ -178,15 +215,17 @@
     <h2>Tasks</h2>
     <p class="sub" id="taskSub"></p>
     <table>
-      <thead><tr><th>id</th><th>task</th><th>repo</th><th>status</th><th>tries</th><th>cost</th><th>commit</th></tr></thead>
+      <thead><tr><th>id</th><th>task</th><th>repo</th><th>status</th><th>tries</th><th>cost</th><th>commit</th><th></th></tr></thead>
       <tbody id="tasks"></tbody>
     </table>
+    <form class="notebox" id="noteForm"><input class="text" id="noteText" maxlength="2000" placeholder="A note every future worker reads, e.g. use the sandbox store only" aria-label="Note for every future worker"><button class="btn sm" type="submit">Add note</button></form>
   </section>
 
   <div class="grid2">
     <section>
       <h2>Live feed</h2>
-      <p class="sub">every tool call the agents make, newest first</p>
+      <p class="sub">every tool call the agents make, newest first · click a task to filter</p>
+      <div class="filter" id="feedFilter" hidden></div>
       <div class="feed" id="feed"></div>
     </section>
     <section>
@@ -203,15 +242,46 @@
     <span>status</span>
     <span class="tag done">done</span><span class="tag doing">doing</span><span class="tag needs-human">asking</span>
     <span class="tag blocked">blocked</span><span class="tag todo">todo</span>
-    <span style="margin-left:auto">answer from the desk · loop-kit answer &lt;id&gt; "…"</span>
+    <span style="margin-left:auto">answer here, from the desk on your phone, or with loop-kit answer &lt;id&gt; "…"</span>
   </footer>
 </main>
+<div class="toast" id="toast" role="status" hidden></div>
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const LABEL = { done: 'done', doing: 'doing', 'needs-human': 'asking', blocked: 'blocked', todo: 'todo', skipped: 'skipped' };
 const ORDER = ['done', 'doing', 'needs-human', 'blocked', 'todo', 'skipped'];
 let state = null, skew = 0;
+const TOKEN = document.querySelector('meta[name="loop-token"]')?.content;
+const drafts = {};         // unsent answers survive the 1 s re-render
+let askKey = '';           // re-render the answer boxes only when the questions change
+let openId = null;         // the task whose detail row is open (also filters the feed)
+
+async function act(action, payload = {}, btn) {
+  if (!TOKEN) return toast('Open the monitor from loop-kit to use actions.', true);
+  if (btn) btn.disabled = true;
+  try {
+    const r = await fetch('/api/action', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Loop-Token': TOKEN }, body: JSON.stringify({ action, ...payload }) });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(body.error || `failed (${r.status})`);
+    toast(body.message || 'Done');
+    return true;
+  } catch (e) {
+    toast(e.message, true);
+    return false;
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+let toastTimer;
+function toast(msg, err) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.className = `toast${err ? ' err' : ''}`;
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => (t.hidden = true), 4500);
+}
 
 const nowMs = () => Date.now() + skew;
 const hhmmss = (iso) => (iso ? new Date(iso).toLocaleTimeString([], { hour12: false }) : '');
@@ -324,6 +394,9 @@ function render() {
   $('loopTag').className = `tag ${dead ? 'blocked' : L.state === 'running' ? 'doing' : ''}`;
   $('loopTag').textContent = dead ? 'died' : L.state || 'not started';
   $('round').textContent = L.round ?? '–';
+  const alive = L.alive && ['running', 'waiting', 'pending'].includes(L.state);
+  $('stopBtn').hidden = !(alive && L.state !== 'pending');
+  $('holdBar').hidden = !(alive && L.state === 'pending');
 
   $('figure').innerHTML = pipeline(s);
   const [t, note] = nowLine(s);
@@ -333,7 +406,15 @@ function render() {
   const w = s.waitingOnYou;
   $('ask').hidden = !w.length;
   $('askEyebrow').textContent = `waiting on you · ${w.length}`;
-  $('askList').innerHTML = w.map((q) => `<div class="q"><div class="title"><span class="mono">${esc(q.id)}</span>${esc(q.title)}</div><p>${esc(q.question)}</p><div class="hint">tell the desk: “${esc(q.id)}: your answer”</div></div>`).join('');
+  const key = w.map((q) => q.id + '|' + q.question).join('\n');
+  if (key !== askKey) {
+    askKey = key;
+    $('askList').innerHTML = w.map((q) => `<div class="q" id="q-${esc(q.id)}"><div class="title"><span class="mono">${esc(q.id)}</span>${esc(q.title)}</div><p>${esc(q.question)}</p>
+      <textarea data-draft="${esc(q.id)}" maxlength="2000" placeholder="Your answer to ${esc(q.id)}" aria-label="Answer to ${esc(q.id)}">${esc(drafts[q.id] || '')}</textarea>
+      <div class="actions"><button class="btn accent" data-act="answer" data-id="${esc(q.id)}">Send answer</button>
+      ${/recommend/i.test(q.question) ? `<button class="btn ghost-accent" data-act="answer" data-id="${esc(q.id)}" data-text="Go with your recommendation.">Use the recommendation</button>` : ''}</div>
+      <div class="hint" style="margin-top:8px">or tell the desk on your phone: “${esc(q.id)}: …”</div></div>`).join('');
+  }
 
   $('progBig').innerHTML = `${c.done}<span class="soft"> / ${c.total}</span><small>done</small>`;
   $('bar').innerHTML = s.tasks.map((x) => `<span class="seg-${x.status}" style="flex:1" title="${esc(x.id)}: ${LABEL[x.status]}"></span>`).join('');
@@ -352,12 +433,27 @@ function render() {
   $('taskSub').textContent = `${c.total} tasks · ${c.done} done · ${c['needs-human']} asking · ${c.blocked} blocked`;
   $('tasks').innerHTML = s.tasks.map((x) => {
     const why = x.status === 'blocked' ? x.blockedReason : x.status === 'needs-human' ? x.question : '';
-    return `<tr class="${x.status}"><td class="id">${esc(x.id)}</td><td class="t">${esc(x.title)}${why ? `<span class="why">${esc(why)}</span>` : ''}</td>
+    const acts = x.status === 'blocked' ? `<button class="btn sm" data-act="retry" data-id="${esc(x.id)}">Retry</button><button class="btn sm" data-act="skip" data-id="${esc(x.id)}" data-confirm="1">Skip</button>`
+      : x.status === 'todo' ? `<button class="btn sm" data-act="skip" data-id="${esc(x.id)}" data-confirm="1">Skip</button>`
+      : x.status === 'needs-human' ? `<button class="btn sm ghost-accent" data-act="goto" data-id="${esc(x.id)}">Answer</button>` : '';
+    const open = openId === x.id;
+    const row = `<tr class="row ${x.status}${open ? ' open' : ''}" data-row="${esc(x.id)}" tabindex="0" aria-expanded="${open}"><td class="id">${esc(x.id)}</td><td class="t">${esc(x.title)}${why ? `<span class="why">${esc(why)}</span>` : ''}</td>
       <td class="repo">${esc(x.repo)}</td><td><span class="tag ${x.status}">${LABEL[x.status]}</span></td>
-      <td class="num">${x.attempts || '–'}</td><td class="num cost">${x.spentUsd ? money(x.spentUsd) : '–'}</td><td class="sha">${esc(x.commit || '–')}</td></tr>`;
+      <td class="num">${x.attempts || '–'}</td><td class="num cost">${x.spentUsd ? money(x.spentUsd) : '–'}</td><td class="sha">${esc(x.commit || '–')}</td><td class="act">${acts}</td></tr>`;
+    if (!open) return row;
+    return row + `<tr class="detail"><td colspan="8"><div class="detail-grid">
+      <div><h4>acceptance</h4><ul>${x.acceptance.map((a) => `<li>${esc(a)}</li>`).join('') || '<li>–</li>'}</ul>
+        <h4 style="margin-top:16px">verify</h4><pre>${esc(x.verify || '–')}</pre>
+        ${x.depends_on.length ? `<h4 style="margin-top:16px">depends on</h4><pre>${esc(x.depends_on.join(', '))}</pre>` : ''}</div>
+      <div>${x.summary ? `<h4>what the worker did</h4><p style="margin:0 0 16px">${esc(x.summary)}</p>` : ''}
+        ${x.details ? `<h4>details</h4><p style="margin:0 0 16px">${esc(x.details)}</p>` : ''}
+        <h4>notes from attempts</h4><pre>${esc(x.notes || 'none yet')}</pre></div></div></td></tr>`;
   }).join('');
 
-  $('feed').innerHTML = [...s.events].reverse().map((e) => `<div class="row"><span class="time">${hhmmss(e.at)}</span><span class="who">${esc(e.task || '')}${e.role ? ' · ' + esc(e.role) : ''}</span><span class="${e.blocked || e.failed ? 'bad' : ''}">${esc(e.tool || e.event)}</span><span class="d" title="${esc(e.detail)}">${esc(e.detail)}</span></div>`).join('') || '<div class="empty">No agent activity yet.</div>';
+  const ev = openId ? s.events.filter((e) => e.task === openId) : s.events;
+  $('feedFilter').hidden = !openId;
+  $('feedFilter').innerHTML = openId ? `showing ${esc(openId)} <button class="btn sm" data-act="unfilter">show all</button>` : '';
+  $('feed').innerHTML = [...ev].reverse().map((e) => `<div class="row"><span class="time">${hhmmss(e.at)}</span><span class="who">${esc(e.task || '')}${e.role ? ' · ' + esc(e.role) : ''}</span><span class="${e.blocked || e.failed ? 'bad' : ''}">${esc(e.tool || e.event)}</span><span class="d" title="${esc(e.detail)}">${esc(e.detail)}</span></div>`).join('') || '<div class="empty">No agent activity yet.</div>';
   $('checks').innerHTML = [...s.checks].reverse().map((k) => `<div class="row" style="grid-template-columns:64px 56px minmax(0,1fr) 48px"><span class="time">${hhmmss(k.at)}</span><span>${esc(k.task)}</span><span class="d">${esc(k.cmd)}</span><span class="${k.code ? 'bad' : ''}">${k.code ? '✗' : '✓'} ${Math.round(k.ms / 1000)}s</span></div>`).join('') || '<div class="empty">None yet.</div>';
   $('notes').innerHTML = [...s.notifications].reverse().map((n) => `<div class="row" style="grid-template-columns:64px 92px minmax(0,1fr)"><span class="time">${hhmmss(n.at)}</span><span class="${n.error ? 'bad' : ''}">${esc(n.kind)}</span><span class="d" title="${esc(n.message)}">${n.sent ? '' : '<span class="soft">(log) </span>'}${esc(n.title.replace(/^\[[^\]]+\]\s*/, ''))}</span></div>`).join('') || '<div class="empty">None yet.</div>';
   tick();
@@ -371,6 +467,44 @@ function tick() {
   $('agoBig').innerHTML = e ? `${span(secs(e.at))}<small>ago</small>` : '<span class="soft">idle</span>';
   $('lastWhat').textContent = e ? `${e.task || ''} ${e.tool || e.event}` : 'no agent activity';
 }
+
+document.addEventListener('input', (e) => { if (e.target.dataset.draft) drafts[e.target.dataset.draft] = e.target.value; });
+document.addEventListener('keydown', (e) => {
+  const row = e.target.closest?.('tr.row');
+  if (row && (e.key === 'Enter' || e.key === ' ') && e.target === row) { e.preventDefault(); toggleRow(row.dataset.row); }
+});
+function toggleRow(id) { openId = openId === id ? null : id; render(); }
+document.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-act]');
+  if (!btn) {
+    const row = e.target.closest('tr.row');
+    if (row && !e.target.closest('a,button,textarea,input')) toggleRow(row.dataset.row);
+    return;
+  }
+  const { act: a, id } = btn.dataset;
+  if (a === 'unfilter') { openId = null; return render(); }
+  if (a === 'goto') { document.getElementById(`q-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); document.querySelector(`[data-draft="${id}"]`)?.focus(); return; }
+  if (btn.dataset.confirm && !btn.classList.contains('armed')) {
+    btn.classList.add('armed');
+    btn.dataset.label = btn.textContent;
+    btn.textContent = 'Sure?';
+    setTimeout(() => { btn.classList.remove('armed'); if (btn.dataset.label) btn.textContent = btn.dataset.label; }, 4000);
+    return;
+  }
+  if (a === 'answer') {
+    const text = btn.dataset.text || drafts[id] || '';
+    if (!text.trim()) { toast('Write an answer first.', true); document.querySelector(`[data-draft="${id}"]`)?.focus(); return; }
+    if (await act('answer', { id, text }, btn)) { delete drafts[id]; askKey = ''; }
+    return;
+  }
+  await act(a, id ? { id } : {}, btn);
+});
+$('noteForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const text = $('noteText').value;
+  if (!text.trim()) return toast('Write the note first.', true);
+  if (await act('note', { text })) $('noteText').value = '';
+});
 
 function connect() {
   const es = new EventSource('/api/stream');

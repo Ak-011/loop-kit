@@ -1,0 +1,97 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { startMonitor } from '../plugin/monitor/server.mjs';
+import { readTasks, paths } from '../plugin/lib/workspace.mjs';
+import { workspace, task } from './helpers.mjs';
+
+async function boot(tasks) {
+  const { ws } = workspace(tasks);
+  const mon = await startMonitor(ws, { port: 0, log: () => {}, exitWhenIdle: false });
+  const html = await (await fetch(mon.url + '/')).text();
+  const token = html.match(/name="loop-token" content="([0-9a-f]{32,})"/)?.[1];
+  const post = (body, { tok = token, origin = mon.url, host } = {}) =>
+    fetch(mon.url + '/api/action', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(tok ? { 'X-Loop-Token': tok } : {}), ...(origin ? { Origin: origin } : {}), ...(host ? { Host: host } : {}) },
+      body: JSON.stringify(body),
+    });
+  return { ws, mon, token, post };
+}
+
+test('the page carries a random action token', async () => {
+  const { mon, token } = await boot([task('A')]);
+  try {
+    assert.ok(token, 'token meta present');
+  } finally {
+    mon.close();
+  }
+});
+
+test('actions are refused without the token or from another origin', async () => {
+  const { mon, post } = await boot([task('A', { status: 'needs-human', question: 'q?' })]);
+  try {
+    assert.equal((await post({ action: 'answer', id: 'A', text: 'x' }, { tok: null })).status, 403);
+    assert.equal((await post({ action: 'answer', id: 'A', text: 'x' }, { tok: 'f'.repeat(32) })).status, 403);
+    assert.equal((await post({ action: 'answer', id: 'A', text: 'x' }, { origin: 'https://evil.example' })).status, 403);
+  } finally {
+    mon.close();
+  }
+});
+
+test('answer, note, skip and retry change the workspace', async () => {
+  const { ws, mon, post } = await boot([task('A', { status: 'needs-human', question: 'refund?' }), task('B', { status: 'blocked', attempts: 3 }), task('C')]);
+  try {
+    let r = await post({ action: 'answer', id: 'A', text: 'show it under the total' });
+    assert.equal(r.status, 200, await r.clone().text());
+    assert.equal(readTasks(ws).tasks[0].status, 'todo');
+    assert.match(readFileSync(paths(ws).answers, 'utf8'), /A: show it under the total/);
+    assert.equal((await post({ action: 'retry', id: 'B' })).status, 200);
+    assert.equal(readTasks(ws).tasks[1].attempts, 0);
+    assert.equal((await post({ action: 'skip', id: 'C', text: 'not needed' })).status, 200);
+    assert.equal(readTasks(ws).tasks[2].status, 'skipped');
+    assert.equal((await post({ action: 'note', text: 'sandbox store only' })).status, 200);
+    assert.match(readFileSync(paths(ws).answers, 'utf8'), /## ALL .*\nsandbox store only/);
+  } finally {
+    mon.close();
+  }
+});
+
+test('bad input gets a 400 with the reason; approve without a hold gets a 409', async () => {
+  const { mon, post } = await boot([task('A')]);
+  try {
+    let r = await post({ action: 'skip', id: 'ZZ' });
+    assert.equal(r.status, 400);
+    assert.match((await r.json()).error, /no task ZZ/);
+    r = await post({ action: 'answer', id: 'A', text: 'x' });
+    assert.equal(r.status, 400);
+    assert.match((await r.json()).error, /not waiting for an answer/);
+    assert.equal((await post({ action: 'note', text: 'x'.repeat(5000) })).status, 400);
+    assert.equal((await post({ action: 'rm -rf' })).status, 400);
+    assert.equal((await post({ action: 'approve' })).status, 409);
+  } finally {
+    mon.close();
+  }
+});
+
+test('stop writes the STOP file', async () => {
+  const { ws, mon, post } = await boot([task('A')]);
+  try {
+    assert.equal((await post({ action: 'stop' })).status, 200);
+    assert.ok(readFileSync(paths(ws).stop, 'utf8'));
+  } finally {
+    mon.close();
+  }
+});
+
+test('state includes task details for the drawer', async () => {
+  const { mon } = await boot([task('A', { notes: '[attempt 1] verify failed' })]);
+  try {
+    const s = await (await fetch(mon.url + '/api/state')).json();
+    assert.deepEqual(s.tasks[0].acceptance, ['A.txt exists']);
+    assert.equal(s.tasks[0].verify, 'test -f A.txt');
+    assert.match(s.tasks[0].notes, /verify failed/);
+  } finally {
+    mon.close();
+  }
+});
