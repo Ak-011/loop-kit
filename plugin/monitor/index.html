@@ -8,125 +8,65 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-  /* Skin: diagram-design default tokens (references/style-guide.md). */
+  /* Skin: diagram-design default tokens (references/style-guide.md). Accent is for the focal only. */
   :root {
     --paper: #f5f5f5; --paper-2: #ececec; --card: #ffffff;
     --ink: #2d3142; --muted: #4f5d75; --soft: #5a6580;
     --rule: rgba(45,49,66,0.12); --rule-solid: #bfc0c0;
-    --accent: #bf4520; --accent-tint: rgba(191,69,32,0.08); --link: #2e5aa8;
-    --store: rgba(45,49,66,0.05); --input: rgba(79,93,117,0.10); --on-accent: #ffffff;
+    --accent: #bf4520; --accent-tint: rgba(191,69,32,0.08); --link: #2e5aa8; --on-accent: #ffffff;
+    --store: rgba(45,49,66,0.05); --input: rgba(79,93,117,0.10);
     --serif: 'Instrument Serif', Georgia, serif;
     --sans: 'Geist', system-ui, -apple-system, sans-serif;
     --mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --paper: #2d3142; --paper-2: #393e53; --card: #343849;
+      --paper: #2d3142; --paper-2: #262a39; --card: #343849;
       --ink: #f5f5f5; --muted: #bfc0c0; --soft: #949eb2;
       --rule: rgba(245,245,245,0.12); --rule-solid: rgba(191,192,192,0.25);
-      --accent: #f08a59; --accent-tint: rgba(240,138,89,0.10); --link: #739fdf;
-      --store: rgba(245,245,245,0.05); --input: rgba(191,192,192,0.10); --on-accent: #111111;
+      --accent: #f08a59; --accent-tint: rgba(240,138,89,0.10); --link: #739fdf; --on-accent: #111111;
+      --store: rgba(245,245,245,0.05); --input: rgba(191,192,192,0.10);
     }
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   html, body { margin: 0; background: var(--paper); color: var(--ink); }
   body { font: 14px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
-  .page { max-width: 1184px; margin: 0 auto; padding: 40px 32px 64px; display: grid; gap: 32px; }
-  .page > *, .grid2 > *, .cards > * { min-width: 0; }
-  @media (max-width: 767px) { .page { padding: 24px 16px 48px; gap: 24px; } }
 
-  .eyebrow { font: 500 10px/1 var(--mono); letter-spacing: 0.18em; text-transform: uppercase; color: var(--soft); margin: 0 0 12px; }
+  /* ---------- two panels ---------- */
+  .app { display: grid; grid-template-columns: 372px minmax(0, 1fr); min-height: 100vh; }
+  .left { position: sticky; top: 0; height: 100vh; overflow-y: auto; background: var(--paper-2); border-right: 1px solid var(--rule); padding: 28px 24px 24px; display: flex; flex-direction: column; gap: 24px; }
+  .right { min-width: 0; padding: 28px 32px 64px; display: flex; flex-direction: column; gap: 32px; }
+  @media (max-width: 1039px) {
+    .app { grid-template-columns: 1fr; }
+    .left { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--rule); }
+    .right { padding: 24px 16px 48px; }
+  }
+  @media (max-width: 489px) { .left { padding: 20px 16px; } }
+
+  .eyebrow { font: 500 10px/1 var(--mono); letter-spacing: 0.18em; text-transform: uppercase; color: var(--soft); margin: 0 0 10px; }
   .mono { font-family: var(--mono); }
   .soft { color: var(--soft); }
-  .callout { font: italic 400 18px/1.35 var(--serif); color: var(--muted); }
+  h1 { font: 400 40px/1.02 var(--serif); margin: 0; letter-spacing: -0.01em; word-break: break-word; }
+  h2 { font: 400 26px/1.1 var(--serif); margin: 0; }
+  .sub { font: 12px/1.4 var(--mono); color: var(--soft); margin: 4px 0 0; }
+  .sechead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 16px; margin-bottom: 14px; }
+  .callout { font: italic 400 17px/1.35 var(--serif); color: var(--muted); }
 
-  /* header */
-  header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px 24px; border-bottom: 1px solid var(--rule); padding-bottom: 20px; }
-  h1 { font: 400 44px/1.05 var(--serif); margin: 0; letter-spacing: -0.01em; }
-  .meta { display: flex; flex-wrap: wrap; gap: 8px 20px; font: 12px/1 var(--mono); color: var(--muted); align-items: center; }
-  .meta b { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; }
+  .status-line { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 12px; font: 12px/1 var(--mono); color: var(--muted); }
+  .status-line b { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; }
   .conn { display: inline-flex; align-items: center; gap: 6px; }
   .conn i { width: 6px; height: 6px; border-radius: 50%; background: var(--rule-solid); }
   .conn.live i { background: var(--ink); animation: blink 1.6s infinite; }
-  @keyframes blink { 50% { opacity: .25; } }
+  @keyframes blink { 50% { opacity: 0.25; } }
 
-  /* tags: rectangular, rx 2 (never pills) */
+  /* tags: rectangular rx 2 */
   .tag { display: inline-block; font: 500 9px/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; padding: 4px 6px; border: 0.8px solid var(--rule-solid); border-radius: 2px; color: var(--muted); white-space: nowrap; }
   .tag.done { border-color: var(--ink); color: var(--ink); }
-  .tag.doing { border-color: var(--ink); background: var(--ink); color: var(--paper); }
-  .tag.needs-human { border-color: var(--muted); color: var(--ink); background: var(--input); }
-  .tag.blocked { border: 0.8px dashed var(--ink); color: var(--ink); }
-  .tag.todo, .tag.skipped { color: var(--soft); }
-
-  /* pipeline figure */
-  .figure { overflow-x: auto; }
-  .figure svg { display: block; width: 100%; min-width: 1048px; height: auto; }
-  .now { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-top: 8px; }
-  .now .task { font: 600 15px/1.4 var(--sans); }
-  .now .task .mono { font-weight: 500; margin-right: 6px; }
-
-  /* summary cards: varied widths, white, hairline, no shadow */
-  .cards { display: grid; grid-template-columns: 1.1fr 1fr 0.9fr; gap: 16px; }
-  @media (max-width: 767px) { .cards { grid-template-columns: 1fr; } }
-  .card { background: var(--card); border: 1px solid var(--rule); border-radius: 6px; padding: 20px; min-width: 0; }
-  .big { font: 400 44px/1 var(--serif); font-variant-numeric: tabular-nums; }
-  .big small { font: 400 13px/1 var(--mono); color: var(--soft); margin-left: 8px; letter-spacing: 0; }
-  .bar { display: flex; gap: 2px; height: 8px; margin: 16px 0 12px; }
-  .bar span { display: block; height: 100%; border-radius: 1px; }
-  .seg-done { background: var(--ink); }
-  .seg-doing { background: var(--muted); }
-  .seg-needs-human { background: var(--input); box-shadow: inset 0 0 0 1px var(--muted); }
-  .seg-blocked { background: repeating-linear-gradient(135deg, var(--ink) 0 2px, transparent 2px 5px); box-shadow: inset 0 0 0 1px var(--ink); }
-  .seg-todo { background: var(--rule); }
-  .seg-skipped { background: var(--paper-2); }
-  .legend { display: flex; flex-wrap: wrap; gap: 6px; }
-  .kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; margin-top: 16px; font: 12px/1.3 var(--mono); }
-  .kv dt { color: var(--soft); } .kv dd { margin: 0; color: var(--ink); font-variant-numeric: tabular-nums; }
-  .meter { height: 4px; background: var(--rule); border-radius: 1px; margin-top: 16px; overflow: hidden; }
-  .meter span { display: block; height: 100%; background: var(--ink); }
-  .meter.hot span { background: var(--accent); }
-
-  /* the one focal card */
-  .ask { background: var(--accent-tint); border: 1px solid var(--accent); border-radius: 6px; padding: 20px 24px; }
-  .ask .eyebrow { color: var(--accent); }
-  .q + .q { border-top: 1px solid var(--rule); margin-top: 16px; padding-top: 16px; }
-  .q .title { font: 600 15px/1.4 var(--sans); } .q .title .mono { font-weight: 500; margin-right: 8px; }
-  .q p { margin: 6px 0 8px; font-size: 15px; max-width: 72ch; }
-  .q .hint { font: 12px/1.4 var(--mono); color: var(--muted); }
-
-  /* sections */
-  .grid2 { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 32px; }
-  @media (max-width: 1039px) { .grid2 { grid-template-columns: 1fr; } }
-  h2 { font: 400 26px/1.1 var(--serif); margin: 0 0 4px; }
-  .sub { font: 12px/1.4 var(--mono); color: var(--soft); margin: 0 0 16px; }
-
-  table { width: 100%; border-collapse: collapse; }
-  th { text-align: left; font: 500 9px/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--soft); padding: 0 12px 10px 0; border-bottom: 1px solid var(--rule-solid); }
-  td { padding: 12px 12px 12px 0; border-bottom: 1px solid var(--rule); vertical-align: top; }
-  td.id { font: 500 12px/1.4 var(--mono); white-space: nowrap; }
-  td.t { font-weight: 600; } td.t .why { display: block; font-weight: 400; color: var(--soft); font-size: 13px; margin-top: 2px; }
-  td.num, td.repo, td.sha { font: 12px/1.4 var(--mono); color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
-  tr.skipped td.t { color: var(--soft); text-decoration: line-through; }
-  @media (max-width: 767px) {
-    thead { display: none; }
-    table, tbody, tr, td { display: block; }
-    tr { display: grid; grid-template-columns: auto 1fr auto; column-gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--rule); }
-    td { border: 0; padding: 0; }
-    td.t { grid-column: 1 / -1; order: 3; margin-top: 6px; }
-    td.repo, td.sha, td.num { display: none; }
-  }
-
-  .feed { font: 12px/1.45 var(--mono); max-height: 460px; overflow: auto; border-top: 1px solid var(--rule-solid); }
-  .feed .row { display: grid; grid-template-columns: 64px 96px 80px minmax(0, 1fr); gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--rule); align-items: baseline; }
-  .feed .d { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink); }
-  .feed .who, .feed .time { color: var(--soft); }
-  .feed .bad { color: var(--accent); }
-  @media (max-width: 489px) { .feed .row { grid-template-columns: 56px 64px minmax(0, 1fr); } .feed .who { display: none; } }
-  .empty { font: italic 400 17px/1.4 var(--serif); color: var(--soft); padding: 12px 0; }
-
-  footer { border-top: 1px solid var(--rule); padding-top: 16px; display: flex; flex-wrap: wrap; gap: 8px 20px; align-items: center; font: 11px/1 var(--mono); color: var(--soft); }
-  .err { color: var(--accent); font-family: var(--mono); }
+  .tag.doing, .tag.running { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+  .tag.needs-human, .tag.waiting, .tag.pending { border-color: var(--muted); color: var(--ink); background: var(--input); }
+  .tag.blocked, .tag.died { border: 0.8px dashed var(--ink); color: var(--ink); }
+  .tag.paused { border: 0.8px dashed var(--muted); color: var(--muted); }
 
   /* controls */
   .btn { font: 500 10px/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; padding: 9px 12px; border: 1px solid var(--ink); border-radius: 4px; background: transparent; color: var(--ink); cursor: pointer; white-space: nowrap; }
@@ -137,126 +77,184 @@
   .btn.sm { padding: 6px 9px; font-size: 9px; }
   .btn.armed { border-style: dashed; }
   .btn[disabled] { opacity: 0.45; cursor: default; }
-  .btn:focus-visible, textarea:focus-visible, input:focus-visible, tr.row:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+  .btn:focus-visible, textarea:focus-visible, input:focus-visible, .gnode:focus-visible, .tab:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; }
   textarea, input.text { width: 100%; font: 14px/1.45 var(--sans); color: var(--ink); background: var(--card); border: 1px solid var(--rule-solid); border-radius: 4px; padding: 10px 12px; }
   textarea { resize: vertical; min-height: 64px; }
   .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-  .holdbar { display: inline-flex; gap: 8px; }
-  tr.row { cursor: pointer; }
-  tr.row:hover td, tr.open td { background: var(--store); }
-  tr.detail td { padding: 0 0 20px; background: var(--store); }
-  .detail-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 32px; padding: 4px 16px 0; }
-  @media (max-width: 767px) { .detail-grid { grid-template-columns: 1fr; padding: 4px 0 0; } }
-  .detail-grid h4 { font: 500 9px/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--soft); margin: 0 0 8px; }
-  .detail-grid ul { margin: 0; padding-left: 18px; } .detail-grid li { margin: 2px 0; }
-  .detail-grid pre { font: 12px/1.5 var(--mono); white-space: pre-wrap; margin: 0; color: var(--muted); max-height: 220px; overflow: auto; }
-  td.act { white-space: nowrap; text-align: right; padding-right: 0; }
-  td.act .btn + .btn { margin-left: 6px; }
-  .notebox { display: flex; gap: 8px; margin-top: 20px; }
-  .filter { display: flex; gap: 10px; align-items: center; font: 12px/1 var(--mono); color: var(--muted); margin: 0 0 12px; }
+
+  /* left blocks */
+  .block { border-top: 1px solid var(--rule); padding-top: 18px; }
+  .big { font: 400 40px/1 var(--serif); font-variant-numeric: tabular-nums; }
+  .big small { font: 400 12px/1 var(--mono); color: var(--soft); margin-left: 8px; letter-spacing: 0; }
+  .stack { display: flex; height: 8px; gap: 2px; margin: 14px 0 10px; }
+  .stack span { height: 100%; border-radius: 1px; min-width: 2px; }
+  .kv { display: grid; grid-template-columns: auto 1fr auto; gap: 7px 12px; font: 12px/1.2 var(--mono); align-items: center; }
+  .kv dt { color: var(--soft); display: flex; align-items: center; gap: 6px; } .kv dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+  .kv .sw { width: 8px; height: 8px; border-radius: 1px; display: inline-block; }
+  .meter { height: 4px; background: var(--rule); border-radius: 1px; overflow: hidden; margin: 10px 0 6px; }
+  .meter span { display: block; height: 100%; background: var(--ink); }
+  .meter.hot span { background: var(--accent); }
+  .meterline { display: flex; justify-content: space-between; font: 12px/1.2 var(--mono); color: var(--muted); }
+  .bar { display: flex; gap: 2px; height: 8px; margin: 14px 0 10px; }
+  .bar span { flex: 1; height: 100%; border-radius: 1px; }
+  .seg-done { background: var(--ink); } .seg-doing { background: var(--muted); }
+  .seg-needs-human { background: var(--input); box-shadow: inset 0 0 0 1px var(--muted); }
+  .seg-blocked { background: repeating-linear-gradient(135deg, var(--ink) 0 2px, transparent 2px 5px); box-shadow: inset 0 0 0 1px var(--ink); }
+  .seg-todo { background: var(--rule); } .seg-skipped { background: var(--paper); }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px; }
+
+  /* the focal card */
+  .ask { background: var(--accent-tint); border: 1px solid var(--accent); border-radius: 6px; padding: 16px; }
+  .ask .eyebrow { color: var(--accent); }
+  .q + .q { border-top: 1px solid var(--rule); margin-top: 14px; padding-top: 14px; }
+  .q .title { font: 600 14px/1.4 var(--sans); } .q .title .mono { font-weight: 500; margin-right: 8px; }
+  .q p { margin: 6px 0 10px; font-size: 14px; }
+  .hint { font: 11px/1.4 var(--mono); color: var(--muted); margin-top: 8px; }
+  .notebox { display: flex; gap: 8px; }
+  .leftfoot { margin-top: auto; font: 11px/1.5 var(--mono); color: var(--soft); border-top: 1px solid var(--rule); padding-top: 14px; }
+
+  /* figures */
+  .figure { overflow: auto; border: 1px solid var(--rule); border-radius: 6px; background: var(--paper); }
+  .figure svg { display: block; }
+  .pipe svg { width: 100%; min-width: 900px; height: auto; }
+  .now { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-top: 12px; }
+  .now .task { font: 600 15px/1.4 var(--sans); } .now .task .mono { font-weight: 500; margin-right: 6px; }
+  .graph { max-height: 560px; }
+  .gnode { cursor: pointer; outline: none; }
+  .gnode:hover .box { stroke-width: 1.6; }
+  .flow { animation: flow 1s linear infinite; }
+  @keyframes flow { to { stroke-dashoffset: -18; } }
+  @media (prefers-reduced-motion: reduce) { .flow, .conn.live i { animation: none; } }
+
+  /* selected task */
+  .detail { background: var(--card); border: 1px solid var(--rule); border-radius: 6px; padding: 20px; }
+  .detail-head { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: baseline; justify-content: space-between; }
+  .detail-head h3 { font: 600 17px/1.35 var(--sans); margin: 0; } .detail-head h3 .mono { font-weight: 500; margin-right: 8px; }
+  .detail-grid { display: grid; grid-template-columns: 1.1fr 1fr 0.9fr; gap: 20px 28px; margin-top: 18px; }
+  @media (max-width: 1279px) { .detail-grid { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 767px) { .detail-grid { grid-template-columns: 1fr; } }
+  .detail h4 { font: 500 9px/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--soft); margin: 0 0 8px; }
+  .detail ul { margin: 0; padding-left: 18px; } .detail li { margin: 3px 0; }
+  .detail pre { font: 12px/1.5 var(--mono); white-space: pre-wrap; margin: 0; color: var(--muted); max-height: 220px; overflow: auto; }
+  .why { color: var(--muted); margin: 8px 0 0; }
+
+  /* tabs */
+  .tabs { display: flex; gap: 2px; border-bottom: 1px solid var(--rule-solid); margin-bottom: 4px; }
+  .tab { font: 500 10px/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--soft); background: none; border: 0; border-bottom: 2px solid transparent; padding: 10px 12px; cursor: pointer; }
+  .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
+  .feed { font: 12px/1.45 var(--mono); max-height: 420px; overflow: auto; }
+  .feed .row { display: grid; grid-template-columns: 64px 104px 84px minmax(0, 1fr); gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--rule); align-items: baseline; }
+  .feed .d { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .feed .time, .feed .who { color: var(--soft); }
+  .feed .bad { color: var(--accent); }
+  @media (max-width: 489px) { .feed .row { grid-template-columns: 56px 70px minmax(0, 1fr); } .feed .who { display: none; } }
+  .filter { display: flex; gap: 10px; align-items: center; font: 12px/1 var(--mono); color: var(--muted); padding: 10px 0 4px; }
+  .empty { font: italic 400 17px/1.4 var(--serif); color: var(--soft); padding: 14px 0; }
   .toast { position: fixed; right: 24px; bottom: 24px; max-width: min(380px, calc(100vw - 32px)); background: var(--card); border: 1px solid var(--ink); border-radius: 6px; padding: 12px 16px; font: 13px/1.4 var(--sans); z-index: 10; }
   .toast.err { border-color: var(--accent); color: var(--accent); }
-  @media (max-width: 767px) {
-    td.act { grid-column: 1 / -1; order: 4; text-align: left; margin-top: 8px; }
-    .toast { right: 16px; bottom: 16px; }
-  }
+  .err { color: var(--accent); font-family: var(--mono); }
 </style>
 </head>
 <body>
-<main class="page">
-  <header>
+<div class="app">
+  <!-- ================= LEFT: status and controls ================= -->
+  <aside class="left" aria-label="Run status and controls">
     <div>
       <p class="eyebrow">loop-kit · live monitor</p>
       <h1 id="run">loop-kit</h1>
+      <div class="status-line">
+        <span class="conn" id="conn"><i></i><span id="connText">connecting</span></span>
+        <span id="loopTag" class="tag">–</span>
+        <span>round <b id="round">–</b></span>
+        <span>up <b id="elapsed">–</b></span>
+        <b id="clock" style="margin-left:auto">–</b>
+      </div>
     </div>
-    <div class="meta">
-      <span class="conn" id="conn"><i></i><span id="connText">connecting</span></span>
-      <span id="loopTag" class="tag">–</span>
-      <span>round <b id="round">–</b></span>
-      <span>running <b id="elapsed">–</b></span>
-      <b id="clock">–</b>
-      <button class="btn sm" id="stopBtn" data-act="stop" data-confirm="1" hidden>Stop loop</button>
+
+    <div class="controls" id="controls"></div>
+
+    <section class="ask" id="ask" hidden aria-live="polite">
+      <p class="eyebrow" id="askEyebrow">waiting on you</p>
+      <div id="askList"></div>
+    </section>
+
+    <div class="block">
+      <p class="eyebrow">tokens</p>
+      <div class="big" id="tokBig">–</div>
+      <div class="stack" id="tokStack"></div>
+      <dl class="kv" id="tokKv"></dl>
+      <div id="tokBudget"></div>
     </div>
-  </header>
 
-  <section aria-label="Where the loop is">
-    <p class="eyebrow">the round, live</p>
-    <div class="figure" id="figure"></div>
-    <div class="now"><span class="task" id="nowTask"></span><span class="callout" id="nowNote"></span>
-      <span class="holdbar" id="holdBar" hidden><button class="btn solid sm" data-act="approve">Start now</button><button class="btn sm" data-act="stop" data-confirm="1">Cancel plan</button></span></div>
-  </section>
+    <div class="block">
+      <p class="eyebrow">budget</p>
+      <div class="meterline"><span id="spendText">–</span><span id="spendLeft">–</span></div>
+      <div class="meter" id="meter"><span></span></div>
+      <div class="meterline"><span>per agent call</span><span id="perTask">–</span></div>
+    </div>
 
-  <section class="ask" id="ask" hidden aria-live="polite">
-    <p class="eyebrow" id="askEyebrow">waiting on you</p>
-    <div id="askList"></div>
-  </section>
-
-  <section class="cards">
-    <div class="card">
+    <div class="block">
       <p class="eyebrow">progress</p>
       <div class="big" id="progBig">–</div>
       <div class="bar" id="bar"></div>
       <div class="legend" id="legend"></div>
     </div>
-    <div class="card">
-      <p class="eyebrow">spend</p>
-      <div class="big" id="spendBig">–</div>
-      <div class="meter" id="meter"><span></span></div>
-      <dl class="kv"><dt>per agent call</dt><dd id="perTask">–</dd><dt>branch</dt><dd id="branch">–</dd></dl>
-    </div>
-    <div class="card">
-      <p class="eyebrow">activity</p>
-      <div class="big" id="agoBig">–</div>
-      <dl class="kv"><dt>last</dt><dd id="lastWhat">–</dd><dt>checks</dt><dd id="checkSum">–</dd></dl>
-    </div>
-  </section>
 
-  <section>
-    <h2>Tasks</h2>
-    <p class="sub" id="taskSub"></p>
-    <table>
-      <thead><tr><th>id</th><th>task</th><th>repo</th><th>status</th><th>tries</th><th>cost</th><th>commit</th><th></th></tr></thead>
-      <tbody id="tasks"></tbody>
-    </table>
-    <form class="notebox" id="noteForm"><input class="text" id="noteText" maxlength="2000" placeholder="A note every future worker reads, e.g. use the sandbox store only" aria-label="Note for every future worker"><button class="btn sm" type="submit">Add note</button></form>
-  </section>
+    <form class="notebox block" id="noteForm"><input class="text" id="noteText" maxlength="2000" placeholder="Note for every future worker" aria-label="Note for every future worker"><button class="btn sm" type="submit">Add</button></form>
 
-  <div class="grid2">
-    <section>
-      <h2>Live feed</h2>
-      <p class="sub">every tool call the agents make, newest first · click a task to filter</p>
+    <div class="leftfoot" id="leftfoot">–</div>
+  </aside>
+
+  <!-- ================= RIGHT: the work ================= -->
+  <main class="right">
+    <section aria-label="Where the loop is">
+      <div class="sechead"><div><h2>The round</h2><p class="sub">where the loop is right now</p></div></div>
+      <div class="figure pipe" id="figure"></div>
+      <div class="now"><span class="task" id="nowTask"></span><span class="callout" id="nowNote"></span></div>
+    </section>
+
+    <section aria-label="Tasks and how they connect">
+      <div class="sechead"><div><h2>Tasks</h2><p class="sub" id="taskSub"></p></div><span class="sub">click a task · lines are dependencies</span></div>
+      <div class="figure graph" id="graph"></div>
+    </section>
+
+    <section class="detail" id="detail" hidden aria-live="polite"></section>
+
+    <section aria-label="Activity">
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" data-tab="feed" aria-selected="true" id="tab-feed">Live feed</button>
+        <button class="tab" role="tab" data-tab="checks" aria-selected="false" id="tab-checks">Checks</button>
+        <button class="tab" role="tab" data-tab="notes" aria-selected="false" id="tab-notes">Notifications</button>
+      </div>
       <div class="filter" id="feedFilter" hidden></div>
-      <div class="feed" id="feed"></div>
+      <div class="feed" id="activity"></div>
     </section>
-    <section>
-      <h2>Checks</h2>
-      <p class="sub">commands the loop ran itself</p>
-      <div class="feed" id="checks" style="max-height:200px"></div>
-      <h2 style="margin-top:32px">Notifications</h2>
-      <p class="sub">what reached your phone</p>
-      <div class="feed" id="notes" style="max-height:200px"></div>
-    </section>
-  </div>
-
-  <footer>
-    <span>status</span>
-    <span class="tag done">done</span><span class="tag doing">doing</span><span class="tag needs-human">asking</span>
-    <span class="tag blocked">blocked</span><span class="tag todo">todo</span>
-    <span style="margin-left:auto">answer here, from the desk on your phone, or with loop-kit answer &lt;id&gt; "…"</span>
-  </footer>
-</main>
+  </main>
+</div>
 <div class="toast" id="toast" role="status" hidden></div>
+
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const LABEL = { done: 'done', doing: 'doing', 'needs-human': 'asking', blocked: 'blocked', todo: 'todo', skipped: 'skipped' };
 const ORDER = ['done', 'doing', 'needs-human', 'blocked', 'todo', 'skipped'];
-let state = null, skew = 0;
 const TOKEN = document.querySelector('meta[name="loop-token"]')?.content;
-const drafts = {};         // unsent answers survive the 1 s re-render
-let askKey = '';           // re-render the answer boxes only when the questions change
-let openId = null;         // the task whose detail row is open (also filters the feed)
+const ACTIVE = ['running', 'waiting', 'pending', 'paused'];
+let state = null, skew = 0, tab = 'feed', selected = null, userPicked = false, onlySelected = false;
+const drafts = {};
+let askKey = '';
 
+const nowMs = () => Date.now() + skew;
+const hhmmss = (iso) => (iso ? new Date(iso).toLocaleTimeString([], { hour12: false }) : '');
+const hhmm = (iso) => (iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : '');
+const secs = (iso) => Math.max(0, Math.round((nowMs() - Date.parse(iso)) / 1000));
+const span = (s) => (s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`);
+const money = (n) => `$${(n || 0).toFixed(2)}`;
+const fmt = (n) => (!n ? '0' : n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(n >= 1e4 ? 0 : 1) + 'k' : String(n));
+const clip = (s, n) => (s.length > n ? s.slice(0, n - 1) + '…' : s);
+
+/* ---------- actions ---------- */
 async function act(action, payload = {}, btn) {
   if (!TOKEN) return toast('Open the monitor from loop-kit to use actions.', true);
   if (btn) btn.disabled = true;
@@ -283,24 +281,19 @@ function toast(msg, err) {
   toastTimer = setTimeout(() => (t.hidden = true), 4500);
 }
 
-const nowMs = () => Date.now() + skew;
-const hhmmss = (iso) => (iso ? new Date(iso).toLocaleTimeString([], { hour12: false }) : '');
-const hhmm = (iso) => (iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : '');
-const secs = (iso) => Math.max(0, Math.round((nowMs() - Date.parse(iso)) / 1000));
-const span = (s) => (s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`);
-const money = (n) => `$${(n || 0).toFixed(2)}`;
-
-/* ---------- the round, as a live flowchart (diagram-design primitives) ---------- */
+/* ---------- the round (pipeline) ---------- */
 const N = { w: 152, h: 56 };
 const STEPS = [
-  { key: 'pick', name: 'Pick next task', x: 16 },
-  { key: 'implement', name: 'Implement', x: 232 },
-  { key: 'verify', name: 'Verify', x: 448, gate: true },
-  { key: 'review', name: 'Review', x: 664, gate: true },
+  { key: 'pick', name: 'Pick next task', x: 16 }, { key: 'implement', name: 'Implement', x: 232 },
+  { key: 'verify', name: 'Verify', x: 448, gate: true }, { key: 'review', name: 'Review', x: 664, gate: true },
   { key: 'commit', name: 'Commit', x: 880 },
 ];
 const ASK = { key: 'ask', name: 'Ask human', x: 232, y: 156 };
 const Y = 40;
+const MARKERS = `<defs>
+  <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="var(--muted)"/></marker>
+  <marker id="arrow-ink" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="var(--ink)"/></marker>
+  <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="var(--accent)"/></marker></defs>`;
 
 function focalKey(s) {
   const L = s.loop;
@@ -310,99 +303,187 @@ function focalKey(s) {
   if (L.state === 'running') return L.stage || 'pick';
   return null;
 }
-
-function node({ key, name, x, y = Y, gate }, sub, focal, tagText) {
-  const cx = x + N.w / 2, cy = y + N.h / 2;
-  const isAsk = key === 'ask';
+function pnode({ key, name, x, y = Y, gate }, sub, focal, tagText) {
+  const cx = x + N.w / 2, cy = y + N.h / 2, isAsk = key === 'ask';
   const fill = focal ? 'var(--accent-tint)' : isAsk ? 'var(--input)' : gate ? 'var(--store)' : 'var(--card)';
   const stroke = focal ? 'var(--accent)' : isAsk ? 'var(--soft)' : gate ? 'var(--muted)' : 'var(--ink)';
   const tag = focal ? tagText : gate ? 'GATE' : isAsk ? 'PARK' : 'STEP';
   const tw = Math.max(32, tag.length * 7 + 12);
-  return `<g>
-    <rect x="${x}" y="${y}" width="${N.w}" height="${N.h}" rx="6" fill="var(--paper)"/>
+  return `<rect x="${x}" y="${y}" width="${N.w}" height="${N.h}" rx="6" fill="var(--paper)"/>
     <rect x="${x}" y="${y}" width="${N.w}" height="${N.h}" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="${focal ? 1.2 : 1}"/>
     <rect x="${x + 8}" y="${y + 6}" width="${tw}" height="12" rx="2" fill="none" stroke="${stroke}" stroke-opacity="0.5" stroke-width="0.8"/>
     <text x="${x + 8 + tw / 2}" y="${y + 15}" fill="${stroke}" font-size="8" font-family="var(--mono)" text-anchor="middle" letter-spacing="0.08em">${tag}</text>
     <text x="${cx}" y="${cy + 6}" fill="var(--ink)" font-size="14" font-weight="600" font-family="var(--sans)" text-anchor="middle">${esc(name)}</text>
-    <text x="${cx}" y="${cy + 21}" fill="var(--muted)" font-size="10" font-family="var(--mono)" text-anchor="middle">${esc(sub)}</text>
-  </g>`;
+    <text x="${cx}" y="${cy + 21}" fill="var(--muted)" font-size="10" font-family="var(--mono)" text-anchor="middle">${esc(sub)}</text>`;
 }
-
 function arrowH(x1, x2, y, label, hot) {
   const mid = (x1 + x2) / 2, w = label.length * 6 + 12;
-  return `<line x1="${x1}" y1="${y}" x2="${x2 - 2}" y2="${y}" stroke="${hot ? 'var(--accent)' : 'var(--muted)'}" stroke-width="1" marker-end="url(#${hot ? 'arrow-accent' : 'arrow'})"/>
+  return `<line x1="${x1}" y1="${y}" x2="${x2 - 2}" y2="${y}" stroke="${hot ? 'var(--accent)' : 'var(--muted)'}" stroke-width="1" ${hot ? 'stroke-dasharray="6,3" class="flow"' : ''} marker-end="url(#${hot ? 'arrow-accent' : 'arrow'})"/>
     <rect x="${mid - w / 2}" y="${y - 22}" width="${w}" height="12" rx="2" fill="var(--paper)"/>
     <text x="${mid}" y="${y - 13}" fill="var(--soft)" font-size="8" font-family="var(--mono)" text-anchor="middle" letter-spacing="0.06em">${label}</text>`;
 }
-
 function pipeline(s) {
   const f = focalKey(s);
-  const tagText = s.loop.state === 'pending' ? 'HOLD' : s.loop.state === 'waiting' ? 'NOW' : !s.loop.alive && f === 'commit' ? 'DONE' : 'NOW';
+  const tagText = s.loop.state === 'pending' ? 'HOLD' : !s.loop.alive && f === 'commit' ? 'DONE' : 'NOW';
   const cur = s.tasks.find((t) => t.id === s.loop.task);
   const subs = {
     pick: s.loop.state === 'pending' && s.loop.holdUntil ? `starts ${hhmm(s.loop.holdUntil)}` : 'todo · deps done',
     implement: cur && f === 'implement' ? `${cur.id} · try ${cur.attempts}` : 'fresh claude -p',
-    verify: 'loop runs commands',
-    review: 'fresh reviewer agent',
+    verify: cur && f === 'verify' ? `${cur.id} · running checks` : 'loop runs commands',
+    review: cur && f === 'review' ? `${cur.id} · reading the diff` : 'fresh reviewer agent',
     commit: s.branch || 'loop branch',
     ask: s.waitingOnYou.length ? `${s.waitingOnYou.length} question${s.waitingOnYou.length > 1 ? 's' : ''}` : 'park · notify',
   };
-  const gaps = [['RESULT', 1], ['PASS', 2], ['PASS', 3]];
-  let svg = `<svg viewBox="0 0 1048 232" role="img" aria-labelledby="pipe-title pipe-desc" xmlns="http://www.w3.org/2000/svg">
-    <title id="pipe-title">One round of the loop</title>
-    <desc id="pipe-desc">Pick, implement, verify, review, commit; a question parks the task for a human. The highlighted step is where the loop is now.</desc>
-    <defs>
-      <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="var(--muted)"/></marker>
-      <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="var(--accent)"/></marker>
-    </defs>`;
-  // arrows first, so nodes paint over them
+  let svg = `<svg viewBox="0 0 1048 232" role="img" aria-labelledby="pipe-title pipe-desc" xmlns="http://www.w3.org/2000/svg"><title id="pipe-title">One round of the loop</title><desc id="pipe-desc">Pick, implement, verify, review, commit; a question parks the task. The highlighted step is where the loop is now.</desc>${MARKERS}`;
   svg += arrowH(STEPS[0].x + N.w, STEPS[1].x, Y + 28, 'TASK', f === 'implement');
-  for (const [label, i] of gaps) svg += arrowH(STEPS[i].x + N.w, STEPS[i + 1].x, Y + 28, label, f === STEPS[i + 1].key);
-  const vx = ASK.x + N.w / 2;
-  svg += `<line x1="${vx}" y1="${Y + N.h}" x2="${vx}" y2="${ASK.y - 2}" stroke="${f === 'ask' ? 'var(--accent)' : 'var(--muted)'}" stroke-width="1" marker-end="url(#${f === 'ask' ? 'arrow-accent' : 'arrow'})"/>
-    <rect x="${vx + 8}" y="${Y + N.h + 24}" width="72" height="12" rx="2" fill="var(--paper)"/>
-    <text x="${vx + 44}" y="${Y + N.h + 33}" fill="var(--soft)" font-size="8" font-family="var(--mono)" text-anchor="middle" letter-spacing="0.06em">QUESTION</text>`;
-  for (const st of STEPS) svg += node(st, subs[st.key], f === st.key, tagText);
-  svg += node(ASK, subs.ask, f === 'ask', 'NOW');
-  // one editorial callout, under the two gates
-  svg += `<line x1="456" y1="${Y + N.h + 12}" x2="456" y2="${Y + N.h + 44}" stroke="var(--soft)" stroke-width="0.8" stroke-dasharray="2,3"/>
-    <circle cx="456" cy="${Y + N.h + 12}" r="2" fill="var(--soft)"/>
+  [['RESULT', 1], ['PASS', 2], ['PASS', 3]].forEach(([l, i]) => (svg += arrowH(STEPS[i].x + N.w, STEPS[i + 1].x, Y + 28, l, f === STEPS[i + 1].key)));
+  const vx = ASK.x + N.w / 2, hot = f === 'ask';
+  svg += `<line x1="${vx}" y1="${Y + N.h}" x2="${vx}" y2="${ASK.y - 2}" stroke="${hot ? 'var(--accent)' : 'var(--muted)'}" ${hot ? 'stroke-dasharray="6,3" class="flow"' : ''} marker-end="url(#${hot ? 'arrow-accent' : 'arrow'})"/>
+    <rect x="${vx + 8}" y="${Y + N.h + 24}" width="72" height="12" rx="2" fill="var(--paper)"/><text x="${vx + 44}" y="${Y + N.h + 33}" fill="var(--soft)" font-size="8" font-family="var(--mono)" text-anchor="middle" letter-spacing="0.06em">QUESTION</text>`;
+  STEPS.forEach((st) => (svg += pnode(st, subs[st.key], f === st.key, tagText)));
+  svg += pnode(ASK, subs.ask, f === 'ask', 'NOW');
+  svg += `<line x1="456" y1="${Y + N.h + 12}" x2="456" y2="${Y + N.h + 44}" stroke="var(--soft)" stroke-width="0.8" stroke-dasharray="2,3"/><circle cx="456" cy="${Y + N.h + 12}" r="2" fill="var(--soft)"/>
     <text x="468" y="${Y + N.h + 56}" fill="var(--muted)" font-size="15" font-style="italic" font-family="var(--serif)">A failed gate sends the task back with its notes;</text>
     <text x="468" y="${Y + N.h + 76}" fill="var(--muted)" font-size="15" font-style="italic" font-family="var(--serif)">three strikes and it is blocked, and you hear about it.</text>`;
   return svg + '</svg>';
 }
 
-function nowLine(s) {
-  const L = s.loop, cur = s.tasks.find((t) => t.id === L.task);
-  if (L.state === 'pending') return ['Plan on hold', `Starts by itself at ${hhmm(L.holdUntil)} unless you stop or change it from the desk.`];
-  if (L.state === 'waiting') return ['Waiting for you', s.waitingOnYou.length ? `${s.waitingOnYou.map((q) => q.id).join(', ')} need${s.waitingOnYou.length > 1 ? '' : 's'} an answer; everything else is done or blocked.` : 'Only blocked tasks are left.'];
-  if (L.alive && L.state === 'running' && cur) return [`<span class="mono">${esc(cur.id)}</span>${esc(cur.title)}`, `${esc(L.stage || 'working')} · ${esc(cur.repo)} · attempt ${cur.attempts}`];
-  if (L.alive && L.state === 'running') return ['Between tasks', ''];
-  if (L.state === 'finished') return ['All done', 'Review the loop branches, then push.'];
-  if (['running', 'waiting', 'pending'].includes(L.state)) return ['<span class="err">The loop process is gone</span>', 'Start it again with loop-kit start.'];
-  return ['Not running', L.state === 'stopped' ? 'Stopped.' : ''];
+/* ---------- the task graph: columns by dependency depth, orthogonal connectors ---------- */
+const G = { w: 176, h: 64, colGap: 88, rowGap: 24, pad: 20 };
+function layout(tasks) {
+  const byId = new Map(tasks.map((t) => [t.id, t]));
+  const level = new Map();
+  const lv = (t, seen = new Set()) => {
+    if (level.has(t.id)) return level.get(t.id);
+    if (seen.has(t.id)) return 0;
+    seen.add(t.id);
+    const deps = (t.depends_on || []).map((d) => byId.get(d)).filter(Boolean);
+    const l = deps.length ? 1 + Math.max(...deps.map((d) => lv(d, seen))) : 0;
+    level.set(t.id, l);
+    return l;
+  };
+  tasks.forEach((t) => lv(t));
+  const cols = [];
+  tasks.forEach((t) => (cols[level.get(t.id)] ||= []).push(t));
+  const pos = new Map();
+  cols.forEach((col, c) => col.forEach((t, r) => pos.set(t.id, { x: G.pad + c * (G.w + G.colGap), y: G.pad + r * (G.h + G.rowGap) })));
+  const rows = Math.max(1, ...cols.map((c) => c.length));
+  return { pos, width: G.pad * 2 + cols.length * G.w + (cols.length - 1) * G.colGap, height: G.pad * 2 + rows * G.h + (rows - 1) * G.rowGap };
+}
+function nodeStyle(t, isCur, isSel) {
+  if (isCur) return { fill: 'var(--accent-tint)', stroke: 'var(--accent)', sw: 1.4, dash: '', text: 'var(--ink)', tag: 'NOW' };
+  if (t.paused) return { fill: 'var(--card)', stroke: 'var(--muted)', sw: 1, dash: '4,3', text: 'var(--muted)', tag: 'PAUSED' };
+  return {
+    done: { fill: 'var(--card)', stroke: 'var(--ink)', sw: 1, dash: '', text: 'var(--ink)', tag: 'DONE' },
+    doing: { fill: 'var(--card)', stroke: 'var(--ink)', sw: 1.2, dash: '', text: 'var(--ink)', tag: 'DOING' },
+    'needs-human': { fill: 'var(--input)', stroke: 'var(--muted)', sw: 1, dash: '', text: 'var(--ink)', tag: 'ASKING' },
+    blocked: { fill: 'var(--store)', stroke: 'var(--ink)', sw: 1, dash: '4,3', text: 'var(--ink)', tag: 'BLOCKED' },
+    todo: { fill: 'var(--paper)', stroke: 'var(--rule-solid)', sw: 1, dash: '', text: 'var(--muted)', tag: 'TODO' },
+    skipped: { fill: 'var(--paper)', stroke: 'var(--rule)', sw: 1, dash: '', text: 'var(--soft)', tag: 'SKIPPED' },
+  }[t.status];
+}
+// orthogonal polyline with r=8 rounded corners (diagram-design connector rule 1)
+function elbow(pts) {
+  let d = `M${pts[0][0]},${pts[0][1]}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const [px, py] = pts[i - 1], [x, y] = pts[i], [nx, ny] = pts[i + 1];
+    const r = Math.min(8, Math.abs(x - px + y - py) / 2, Math.abs(nx - x + ny - y) / 2);
+    const ax = x - Math.sign(x - px) * r, ay = y - Math.sign(y - py) * r;
+    const bx = x + Math.sign(nx - x) * r, by = y + Math.sign(ny - y) * r;
+    d += ` L${ax},${ay} Q${x},${y} ${bx},${by}`;
+  }
+  const [lx, ly] = pts[pts.length - 1];
+  return d + ` L${lx},${ly}`;
+}
+function graph(s) {
+  const { pos, width, height: baseH } = layout(s.tasks);
+  const colOf = (id) => Math.round((pos.get(id).x - G.pad) / (G.w + G.colGap));
+  let longCount = 0;
+  s.tasks.forEach((t) => (t.depends_on || []).forEach((d) => { if (pos.has(d) && colOf(t.id) - colOf(d) > 1) longCount++; }));
+  const height = baseH + (longCount ? 8 + longCount * 10 : 0);
+  const curId = s.loop.alive && s.loop.state === 'running' ? s.loop.task : null;
+  const byId = new Map(s.tasks.map((t) => [t.id, t]));
+  // fan the attach points: each edge gets its own port on each box edge
+  const outs = new Map(), ins = new Map();
+  s.tasks.forEach((t) => (t.depends_on || []).filter((d) => byId.has(d)).forEach((d) => {
+    (outs.get(d) || outs.set(d, []).get(d)).push(t.id);
+    (ins.get(t.id) || ins.set(t.id, []).get(t.id)).push(d);
+  }));
+  const port = (list, id, y) => { const k = list.indexOf(id) + 1, n = list.length; return y + Math.round((G.h * k) / (n + 1)); };
+  // every edge leaving a column gets its own vertical lane, so no two connectors share a segment
+  const laneOf = new Map(), laneCount = new Map();
+  for (const t of s.tasks) for (const d of ins.get(t.id) || []) {
+    const gx = pos.get(d).x;
+    const n = laneCount.get(gx) || 0;
+    laneOf.set(d + '>' + t.id, n);
+    laneCount.set(gx, n + 1);
+  }
+  let edges = '', nodes = '', longIdx = 0;
+  for (const t of s.tasks) {
+    const to = pos.get(t.id);
+    (ins.get(t.id) || []).forEach((d) => {
+      const from = pos.get(d), dep = byId.get(d);
+      const x1 = from.x + G.w, x2 = to.x;
+      let y1 = port(outs.get(d), t.id, from.y);
+      const y2 = port(ins.get(t.id), d, to.y);
+      if (Math.abs(y2 - y1) < 12 && y2 > from.y + 8 && y2 < from.y + G.h - 8) y1 = y2; // no tiny kinks
+      const lanes = laneCount.get(from.x), lane = laneOf.get(d + '>' + t.id);
+      const span = G.colGap - 32, midX = x1 + 16 + (lanes > 1 ? Math.round((span * lane) / (lanes - 1)) : span / 2);
+      let path;
+      if (colOf(t.id) - colOf(d) > 1) {
+        // skips a column: go down to a channel under the boxes, across, and up, so it never passes behind a box
+        const ch = baseH + 4 + (longIdx++) * 10, inX = x2 - 16 - (longIdx % 4) * 6;
+        path = elbow([[x1, y1], [midX, y1], [midX, ch], [inX, ch], [inX, y2], [x2 - 2, y2]]);
+      } else {
+        path = y1 === y2 ? `M${x1},${y1} H${x2 - 2}` : elbow([[x1, y1], [midX, y1], [midX, y2], [x2 - 2, y2]]);
+      }
+      const live = t.id === curId, solid = dep.status === 'done' || dep.status === 'skipped';
+      edges += `<path d="${path}" fill="none" stroke="${live ? 'var(--accent)' : solid ? 'var(--ink)' : 'var(--rule-solid)'}" stroke-width="${live ? 1.4 : 1}" ${live ? 'stroke-dasharray="6,3" class="flow"' : solid ? '' : 'stroke-dasharray="3,3"'} marker-end="url(#${live ? 'arrow-accent' : solid ? 'arrow-ink' : 'arrow'})"/>`;
+    });
+    const st = nodeStyle(t, t.id === curId, t.id === selected);
+    const tw = st.tag.length * 7 + 12;
+    const sub = `${t.repo}${t.attempts ? ` · ${t.attempts}x` : ''}${t.tokens?.total ? ` · ${fmt(t.tokens.total)} tok` : ''}`;
+    nodes += `<g class="gnode" data-task="${esc(t.id)}" tabindex="0" role="button" aria-label="${esc(t.id)} ${esc(t.title)}, ${st.tag.toLowerCase()}">
+      ${t.id === selected ? `<rect x="${to.x - 4}" y="${to.y - 4}" width="${G.w + 8}" height="${G.h + 8}" rx="8" fill="none" stroke="var(--link)" stroke-width="1.5"/>` : ''}
+      <rect x="${to.x}" y="${to.y}" width="${G.w}" height="${G.h}" rx="6" fill="var(--paper)"/>
+      <rect class="box" x="${to.x}" y="${to.y}" width="${G.w}" height="${G.h}" rx="6" fill="${st.fill}" stroke="${st.stroke}" stroke-width="${st.sw}" ${st.dash ? `stroke-dasharray="${st.dash}"` : ''}/>
+      <rect x="${to.x + 8}" y="${to.y + 7}" width="${tw}" height="12" rx="2" fill="none" stroke="${st.stroke}" stroke-opacity="0.6" stroke-width="0.8"/>
+      <text x="${to.x + 8 + tw / 2}" y="${to.y + 16}" fill="${st.stroke}" font-size="8" font-family="var(--mono)" text-anchor="middle" letter-spacing="0.08em">${st.tag}</text>
+      <text x="${to.x + G.w - 10}" y="${to.y + 16}" fill="var(--soft)" font-size="10" font-family="var(--mono)" text-anchor="end">${esc(t.id)}</text>
+      <text x="${to.x + 10}" y="${to.y + 38}" fill="${st.text}" font-size="13" font-weight="600" font-family="var(--sans)" ${t.status === 'skipped' ? 'text-decoration="line-through"' : ''}>${esc(clip(t.title, 23))}<title>${esc(t.title)}</title></text>
+      <text x="${to.x + 10}" y="${to.y + 54}" fill="var(--muted)" font-size="10" font-family="var(--mono)">${esc(sub)}</text></g>`;
+  }
+  return `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="g-title" xmlns="http://www.w3.org/2000/svg"><title id="g-title">Task dependency graph</title>${MARKERS}${edges}${nodes}</svg>`;
 }
 
 /* ---------- render ---------- */
+function controls(s) {
+  const L = s.loop, alive = L.alive && ACTIVE.includes(L.state);
+  const b = [];
+  if (!alive) b.push(`<button class="btn solid" data-act="start">${L.state === 'finished' ? 'Start again' : 'Start loop'}</button>`);
+  if (alive && L.state === 'pending') b.push('<button class="btn solid" data-act="approve">Start now</button>', '<button class="btn" data-act="stop" data-confirm="1">Cancel plan</button>');
+  if (alive && L.state !== 'pending') {
+    b.push(s.paused || L.state === 'paused' ? '<button class="btn solid" data-act="resume">Resume</button>' : '<button class="btn" data-act="pause">Pause</button>');
+    b.push('<button class="btn" data-act="stop" data-confirm="1">Stop</button>');
+  }
+  return b.join('');
+}
+
 function render() {
   if (!state) return;
   if (state.error) { $('nowTask').innerHTML = `<span class="err">${esc(state.error)}</span>`; return; }
   const s = state, c = s.counts, L = s.loop;
+  const alive = L.alive && ACTIVE.includes(L.state);
+  const dead = !L.alive && ACTIVE.includes(L.state);
   $('run').textContent = s.run;
   document.title = `${c.done}/${c.total} · ${s.run}`;
-  const dead = !L.alive && ['running', 'waiting', 'pending'].includes(L.state);
-  $('loopTag').className = `tag ${dead ? 'blocked' : L.state === 'running' ? 'doing' : ''}`;
-  $('loopTag').textContent = dead ? 'died' : L.state || 'not started';
+  $('loopTag').className = `tag ${dead ? 'died' : L.state || ''}`;
+  $('loopTag').textContent = dead ? 'died' : s.paused && L.state === 'running' ? 'pausing…' : L.state || 'not started';
   $('round').textContent = L.round ?? '–';
-  const alive = L.alive && ['running', 'waiting', 'pending'].includes(L.state);
-  $('stopBtn').hidden = !(alive && L.state !== 'pending');
-  $('holdBar').hidden = !(alive && L.state === 'pending');
+  const ctl = controls(s);
+  if ($('controls').dataset.sig !== ctl) { $('controls').innerHTML = ctl; $('controls').dataset.sig = ctl; }
 
-  $('figure').innerHTML = pipeline(s);
-  const [t, note] = nowLine(s);
-  $('nowTask').innerHTML = t;
-  $('nowNote').innerHTML = note;
-
+  // focal: questions
   const w = s.waitingOnYou;
   $('ask').hidden = !w.length;
   $('askEyebrow').textContent = `waiting on you · ${w.length}`;
@@ -412,83 +493,135 @@ function render() {
     $('askList').innerHTML = w.map((q) => `<div class="q" id="q-${esc(q.id)}"><div class="title"><span class="mono">${esc(q.id)}</span>${esc(q.title)}</div><p>${esc(q.question)}</p>
       <textarea data-draft="${esc(q.id)}" maxlength="2000" placeholder="Your answer to ${esc(q.id)}" aria-label="Answer to ${esc(q.id)}">${esc(drafts[q.id] || '')}</textarea>
       <div class="actions"><button class="btn accent" data-act="answer" data-id="${esc(q.id)}">Send answer</button>
-      ${/recommend/i.test(q.question) ? `<button class="btn ghost-accent" data-act="answer" data-id="${esc(q.id)}" data-text="Go with your recommendation.">Use the recommendation</button>` : ''}</div>
-      <div class="hint" style="margin-top:8px">or tell the desk on your phone: “${esc(q.id)}: …”</div></div>`).join('');
+      ${/recommend/i.test(q.question) ? `<button class="btn ghost-accent" data-act="answer" data-id="${esc(q.id)}" data-text="Go with your recommendation.">Use recommendation</button>` : ''}</div></div>`).join('') + '<div class="hint">or tell the desk on your phone</div>';
   }
 
-  $('progBig').innerHTML = `${c.done}<span class="soft"> / ${c.total}</span><small>done</small>`;
-  $('bar').innerHTML = s.tasks.map((x) => `<span class="seg-${x.status}" style="flex:1" title="${esc(x.id)}: ${LABEL[x.status]}"></span>`).join('');
-  $('legend').innerHTML = ORDER.filter((k) => c[k]).map((k) => `<span class="tag ${k}">${LABEL[k]} ${c[k]}</span>`).join('');
+  // tokens
+  const T = s.tokens || {};
+  $('tokBig').innerHTML = `${fmt(T.total)}<small>used</small>`;
+  const parts = [['input', 'var(--ink)'], ['output', 'var(--muted)'], ['cacheRead', 'var(--rule-solid)'], ['cacheWrite', 'var(--soft)']];
+  $('tokStack').innerHTML = T.total ? parts.map(([k, col]) => (T[k] ? `<span style="flex:${T[k]};background:${col}" title="${k}: ${T[k]}"></span>` : '')).join('') : '<span style="flex:1;background:var(--rule)"></span>';
+  const byRole = { implement: 0, review: 0 };
+  s.tasks.forEach((t) => Object.entries(t.tokensByRole || {}).forEach(([r, v]) => (byRole[r] = (byRole[r] || 0) + (v.total || 0))));
+  $('tokKv').innerHTML = parts.map(([k, col]) => `<dt><span class="sw" style="background:${col}"></span>${{ input: 'input', output: 'output', cacheRead: 'cache read', cacheWrite: 'cache write' }[k]}</dt><dd>${fmt(T[k])}</dd><dd></dd>`).join('')
+    + `<dt>workers</dt><dd>${fmt(byRole.implement)}</dd><dd></dd><dt>reviewers</dt><dd>${fmt(byRole.review)}</dd><dd></dd>`;
+  if (s.budget.tokens) {
+    const left = Math.max(0, s.budget.tokens - (T.total || 0)), pct = Math.min(100, ((T.total || 0) / s.budget.tokens) * 100);
+    $('tokBudget').innerHTML = `<div class="meter${pct > 80 ? ' hot' : ''}"><span style="width:${pct}%"></span></div><div class="meterline"><span>${fmt(left)} left</span><span>of ${fmt(s.budget.tokens)}</span></div>`;
+  } else $('tokBudget').innerHTML = '<div class="hint">no token cap set (budget.tokens in loop.config.json)</div>';
 
+  // budget
   const pct = Math.min(100, ((s.spentUsd || 0) / (s.budget.perRunUsd || 1)) * 100);
-  $('spendBig').innerHTML = `${money(s.spentUsd)}<small>of $${s.budget.perRunUsd}</small>`;
+  $('spendText').textContent = `${money(s.spentUsd)} of $${s.budget.perRunUsd}`;
+  $('spendLeft').textContent = `${money(Math.max(0, s.budget.perRunUsd - (s.spentUsd || 0)))} left`;
   $('meter').className = `meter${pct > 80 ? ' hot' : ''}`;
   $('meter').firstElementChild.style.width = pct + '%';
   $('perTask').textContent = `max $${s.budget.perTaskUsd}`;
-  $('branch').textContent = s.branch || '–';
 
-  const fails = s.checks.filter((k) => k.code).length;
-  $('checkSum').textContent = s.checks.length ? `${s.checks.length - fails} passed · ${fails} failed` : 'none yet';
+  // progress
+  $('progBig').innerHTML = `${c.done}<span class="soft"> / ${c.total}</span><small>done</small>`;
+  $('bar').innerHTML = s.tasks.map((x) => `<span class="seg-${x.status}" title="${esc(x.id)}: ${LABEL[x.status]}"></span>`).join('');
+  $('legend').innerHTML = ORDER.filter((k) => c[k]).map((k) => `<span class="tag ${k}">${LABEL[k]} ${c[k]}</span>`).join('') + (c.paused ? `<span class="tag paused">paused ${c.paused}</span>` : '');
+  $('leftfoot').innerHTML = `branch ${esc(s.branch || '–')}<br>repos ${esc(s.repos.join(', '))}`;
 
-  $('taskSub').textContent = `${c.total} tasks · ${c.done} done · ${c['needs-human']} asking · ${c.blocked} blocked`;
-  $('tasks').innerHTML = s.tasks.map((x) => {
-    const why = x.status === 'blocked' ? x.blockedReason : x.status === 'needs-human' ? x.question : '';
-    const acts = x.status === 'blocked' ? `<button class="btn sm" data-act="retry" data-id="${esc(x.id)}">Retry</button><button class="btn sm" data-act="skip" data-id="${esc(x.id)}" data-confirm="1">Skip</button>`
-      : x.status === 'todo' ? `<button class="btn sm" data-act="skip" data-id="${esc(x.id)}" data-confirm="1">Skip</button>`
-      : x.status === 'needs-human' ? `<button class="btn sm ghost-accent" data-act="goto" data-id="${esc(x.id)}">Answer</button>` : '';
-    const open = openId === x.id;
-    const row = `<tr class="row ${x.status}${open ? ' open' : ''}" data-row="${esc(x.id)}" tabindex="0" aria-expanded="${open}"><td class="id">${esc(x.id)}</td><td class="t">${esc(x.title)}${why ? `<span class="why">${esc(why)}</span>` : ''}</td>
-      <td class="repo">${esc(x.repo)}</td><td><span class="tag ${x.status}">${LABEL[x.status]}</span></td>
-      <td class="num">${x.attempts || '–'}</td><td class="num cost">${x.spentUsd ? money(x.spentUsd) : '–'}</td><td class="sha">${esc(x.commit || '–')}</td><td class="act">${acts}</td></tr>`;
-    if (!open) return row;
-    return row + `<tr class="detail"><td colspan="8"><div class="detail-grid">
-      <div><h4>acceptance</h4><ul>${x.acceptance.map((a) => `<li>${esc(a)}</li>`).join('') || '<li>–</li>'}</ul>
-        <h4 style="margin-top:16px">verify</h4><pre>${esc(x.verify || '–')}</pre>
-        ${x.depends_on.length ? `<h4 style="margin-top:16px">depends on</h4><pre>${esc(x.depends_on.join(', '))}</pre>` : ''}</div>
-      <div>${x.summary ? `<h4>what the worker did</h4><p style="margin:0 0 16px">${esc(x.summary)}</p>` : ''}
-        ${x.details ? `<h4>details</h4><p style="margin:0 0 16px">${esc(x.details)}</p>` : ''}
-        <h4>notes from attempts</h4><pre>${esc(x.notes || 'none yet')}</pre></div></div></td></tr>`;
-  }).join('');
+  // right: pipeline, graph, detail
+  $('figure').innerHTML = pipeline(s);
+  const cur = s.tasks.find((t) => t.id === L.task);
+  let t1 = 'Not running', t2 = L.state === 'stopped' ? 'Stopped. Start it again from the left.' : '';
+  if (L.state === 'pending') [t1, t2] = ['Plan on hold', `Starts by itself at ${hhmm(L.holdUntil)} unless you stop or change it.`];
+  else if (L.state === 'paused' && alive) [t1, t2] = ['Paused', 'Resume from the left when you are ready.'];
+  else if (L.state === 'waiting') [t1, t2] = ['Waiting for you', w.length ? `${w.map((q) => q.id).join(', ')} need${w.length > 1 ? '' : 's'} an answer.` : 'Only blocked or paused tasks are left.'];
+  else if (alive && L.state === 'running' && cur) [t1, t2] = [`<span class="mono">${esc(cur.id)}</span>${esc(cur.title)}`, `${esc(L.stage || 'working')} · ${esc(cur.repo)} · attempt ${cur.attempts}`];
+  else if (alive && L.state === 'running') [t1, t2] = ['Between tasks', ''];
+  else if (L.state === 'finished') [t1, t2] = ['All done', 'Review the loop branches, then push.'];
+  else if (dead) [t1, t2] = ['<span class="err">The loop process is gone</span>', 'Start it again from the left.'];
+  $('nowTask').innerHTML = t1;
+  $('nowNote').innerHTML = t2;
 
-  const ev = openId ? s.events.filter((e) => e.task === openId) : s.events;
-  $('feedFilter').hidden = !openId;
-  $('feedFilter').innerHTML = openId ? `showing ${esc(openId)} <button class="btn sm" data-act="unfilter">show all</button>` : '';
-  $('feed').innerHTML = [...ev].reverse().map((e) => `<div class="row"><span class="time">${hhmmss(e.at)}</span><span class="who">${esc(e.task || '')}${e.role ? ' · ' + esc(e.role) : ''}</span><span class="${e.blocked || e.failed ? 'bad' : ''}">${esc(e.tool || e.event)}</span><span class="d" title="${esc(e.detail)}">${esc(e.detail)}</span></div>`).join('') || '<div class="empty">No agent activity yet.</div>';
-  $('checks').innerHTML = [...s.checks].reverse().map((k) => `<div class="row" style="grid-template-columns:64px 56px minmax(0,1fr) 48px"><span class="time">${hhmmss(k.at)}</span><span>${esc(k.task)}</span><span class="d">${esc(k.cmd)}</span><span class="${k.code ? 'bad' : ''}">${k.code ? '✗' : '✓'} ${Math.round(k.ms / 1000)}s</span></div>`).join('') || '<div class="empty">None yet.</div>';
-  $('notes').innerHTML = [...s.notifications].reverse().map((n) => `<div class="row" style="grid-template-columns:64px 92px minmax(0,1fr)"><span class="time">${hhmmss(n.at)}</span><span class="${n.error ? 'bad' : ''}">${esc(n.kind)}</span><span class="d" title="${esc(n.message)}">${n.sent ? '' : '<span class="soft">(log) </span>'}${esc(n.title.replace(/^\[[^\]]+\]\s*/, ''))}</span></div>`).join('') || '<div class="empty">None yet.</div>';
+  if (!userPicked || !s.tasks.some((t) => t.id === selected)) selected = (cur && alive ? cur.id : null) || s.waitingOnYou[0]?.id || s.tasks.find((t) => t.status === 'blocked')?.id || null;
+  $('taskSub').textContent = `${c.total} tasks · ${c.done} done · ${c['needs-human']} asking · ${c.blocked} blocked${c.paused ? ` · ${c.paused} paused` : ''}`;
+  $('graph').innerHTML = graph(s);
+  renderDetail(s);
+  renderActivity(s);
   tick();
+}
+
+function renderDetail(s) {
+  const t = s.tasks.find((x) => x.id === selected);
+  $('detail').hidden = !t;
+  if (!t) return;
+  const why = t.status === 'blocked' ? t.blockedReason : t.status === 'needs-human' ? t.question : '';
+  const acts = [];
+  if (!['done', 'skipped'].includes(t.status)) acts.push(t.paused ? `<button class="btn sm solid" data-act="resume-task" data-id="${esc(t.id)}">Resume task</button>` : `<button class="btn sm" data-act="pause-task" data-id="${esc(t.id)}">Pause task</button>`);
+  if (t.status === 'blocked') acts.push(`<button class="btn sm" data-act="retry" data-id="${esc(t.id)}">Retry</button>`);
+  if (['todo', 'blocked'].includes(t.status)) acts.push(`<button class="btn sm" data-act="skip" data-id="${esc(t.id)}" data-confirm="1">Skip</button>`);
+  if (t.status === 'needs-human') acts.push(`<button class="btn sm ghost-accent" data-act="goto" data-id="${esc(t.id)}">Answer</button>`);
+  const tk = t.tokensByRole || {};
+  const html = `<div class="detail-head"><h3><span class="mono">${esc(t.id)}</span>${esc(t.title)}</h3>
+      <div class="controls"><span class="tag ${t.paused ? 'paused' : t.status}">${t.paused ? 'paused' : LABEL[t.status]}</span>${acts.join('')}</div></div>
+    ${why ? `<p class="why">${esc(why)}</p>` : ''}
+    <div class="detail-grid">
+      <div><h4>acceptance</h4><ul>${t.acceptance.map((a) => `<li>${esc(a)}</li>`).join('') || '<li>–</li>'}</ul>
+        ${t.summary ? `<h4 style="margin-top:16px">what the worker did</h4><p style="margin:0">${esc(t.summary)}</p>` : ''}
+        ${t.details ? `<h4 style="margin-top:16px">details</h4><p style="margin:0">${esc(t.details)}</p>` : ''}</div>
+      <div><h4>notes from attempts</h4><pre>${esc(t.notes || 'none yet')}</pre></div>
+      <div><h4>numbers</h4><dl class="kv">
+        <dt>repo</dt><dd>${esc(t.repo)}</dd><dd></dd><dt>attempts</dt><dd>${t.attempts || 0}</dd><dd></dd>
+        <dt>tokens</dt><dd>${fmt(t.tokens?.total)}</dd><dd></dd><dt>· worker</dt><dd>${fmt(tk.implement?.total)}</dd><dd></dd><dt>· reviewer</dt><dd>${fmt(tk.review?.total)}</dd><dd></dd>
+        <dt>cost</dt><dd>${money(t.spentUsd)}</dd><dd></dd><dt>commit</dt><dd>${esc(t.commit || '–')}</dd><dd></dd></dl>
+        <h4 style="margin-top:16px">verify</h4><pre>${esc(t.verify || '–')}</pre>
+        ${t.depends_on.length ? `<h4 style="margin-top:16px">depends on</h4><pre>${esc(t.depends_on.join(', '))}</pre>` : ''}</div>
+    </div>`;
+  if ($('detail').dataset.sig !== html) { $('detail').innerHTML = html; $('detail').dataset.sig = html; }
+}
+
+function renderActivity(s) {
+  document.querySelectorAll('.tab').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+  $('tab-feed').textContent = `Live feed · ${s.events.length}`;
+  $('tab-checks').textContent = `Checks · ${s.checks.length}`;
+  $('tab-notes').textContent = `Notifications · ${s.notifications.length}`;
+  $('feedFilter').hidden = !(tab === 'feed' && selected);
+  $('feedFilter').innerHTML = selected ? `<label><input type="checkbox" id="onlySel" ${onlySelected ? 'checked' : ''}> only ${esc(selected)}</label>` : '';
+  let html = '';
+  if (tab === 'feed') {
+    const ev = onlySelected && selected ? s.events.filter((e) => e.task === selected) : s.events;
+    html = [...ev].reverse().map((e) => `<div class="row"><span class="time">${hhmmss(e.at)}</span><span class="who">${esc(e.task || '')}${e.role ? ' · ' + esc(e.role) : ''}</span><span class="${e.blocked || e.failed ? 'bad' : ''}">${esc(e.tool || e.event)}</span><span class="d" title="${esc(e.detail)}">${esc(e.detail)}</span></div>`).join('') || '<div class="empty">No agent activity yet.</div>';
+  } else if (tab === 'checks') {
+    html = [...s.checks].reverse().map((k) => `<div class="row" style="grid-template-columns:64px 64px minmax(0,1fr) 56px"><span class="time">${hhmmss(k.at)}</span><span>${esc(k.task)}</span><span class="d">${esc(k.cmd)}</span><span class="${k.code ? 'bad' : ''}">${k.code ? '✗' : '✓'} ${Math.round(k.ms / 1000)}s</span></div>`).join('') || '<div class="empty">None yet.</div>';
+  } else {
+    html = [...s.notifications].reverse().map((n) => `<div class="row" style="grid-template-columns:64px 96px minmax(0,1fr)"><span class="time">${hhmmss(n.at)}</span><span class="${n.error ? 'bad' : ''}">${esc(n.kind)}</span><span class="d" title="${esc(n.message)}">${n.sent ? '' : '<span class="soft">(log) </span>'}${esc(n.title.replace(/^\[[^\]]+\]\s*/, ''))}</span></div>`).join('') || '<div class="empty">None yet.</div>';
+  }
+  $('activity').innerHTML = html;
 }
 
 function tick() {
   $('clock').textContent = new Date().toLocaleTimeString([], { hour12: false });
   if (!state || state.error) return;
   $('elapsed').textContent = state.loop.startedAt ? span(secs(state.loop.startedAt)) : '–';
-  const e = state.events.at(-1);
-  $('agoBig').innerHTML = e ? `${span(secs(e.at))}<small>ago</small>` : '<span class="soft">idle</span>';
-  $('lastWhat').textContent = e ? `${e.task || ''} ${e.tool || e.event}` : 'no agent activity';
 }
 
+/* ---------- events ---------- */
 document.addEventListener('input', (e) => { if (e.target.dataset.draft) drafts[e.target.dataset.draft] = e.target.value; });
+document.addEventListener('change', (e) => { if (e.target.id === 'onlySel') { onlySelected = e.target.checked; renderActivity(state); } });
+function pick(id) { selected = id; userPicked = true; render(); $('detail').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
 document.addEventListener('keydown', (e) => {
-  const row = e.target.closest?.('tr.row');
-  if (row && (e.key === 'Enter' || e.key === ' ') && e.target === row) { e.preventDefault(); toggleRow(row.dataset.row); }
+  const g = e.target.closest?.('.gnode');
+  if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(g.dataset.task); }
 });
-function toggleRow(id) { openId = openId === id ? null : id; render(); }
 document.addEventListener('click', async (e) => {
+  const g = e.target.closest('.gnode');
+  if (g) return pick(g.dataset.task);
+  const tb = e.target.closest('.tab');
+  if (tb) { tab = tb.dataset.tab; return renderActivity(state); }
   const btn = e.target.closest('[data-act]');
-  if (!btn) {
-    const row = e.target.closest('tr.row');
-    if (row && !e.target.closest('a,button,textarea,input')) toggleRow(row.dataset.row);
-    return;
-  }
+  if (!btn) return;
   const { act: a, id } = btn.dataset;
-  if (a === 'unfilter') { openId = null; return render(); }
   if (a === 'goto') { document.getElementById(`q-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); document.querySelector(`[data-draft="${id}"]`)?.focus(); return; }
   if (btn.dataset.confirm && !btn.classList.contains('armed')) {
     btn.classList.add('armed');
-    btn.dataset.label = btn.textContent;
+    const label = btn.textContent;
     btn.textContent = 'Sure?';
-    setTimeout(() => { btn.classList.remove('armed'); if (btn.dataset.label) btn.textContent = btn.dataset.label; }, 4000);
+    setTimeout(() => { btn.classList.remove('armed'); btn.textContent = label; }, 4000);
     return;
   }
   if (a === 'answer') {

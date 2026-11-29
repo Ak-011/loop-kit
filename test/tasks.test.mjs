@@ -82,3 +82,12 @@ test('recoverDoing puts tasks left in doing back to todo', () => {
   assert.equal(doc.tasks[0].status, 'todo');
   assert.equal(doc.tasks[1].status, 'done');
 });
+
+test('pickNext skips paused tasks; exitState waits when only paused work is left', () => {
+  const doc = { tasks: [t('A', { paused: true }), t('B')] };
+  assert.equal(pickNext(doc).id, 'B');
+  doc.tasks[1].status = 'done';
+  assert.equal(pickNext(doc), null);
+  assert.equal(exitState(doc), 'waiting');
+  assert.equal(counts(doc).paused, 1);
+});

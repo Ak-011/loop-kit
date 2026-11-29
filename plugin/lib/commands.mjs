@@ -1,5 +1,5 @@
 // Small state edits used by the CLI and the phone desk. All go through the tasks.json lock.
-import { writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { writeFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { paths, updateTasks, readTasks, appendAnswer, readJson, writeJsonAtomic } from './workspace.mjs';
 import { counts } from './tasks.mjs';
@@ -51,6 +51,29 @@ export function requestStop(ws) {
   writeFileSync(paths(ws).stop, now());
 }
 
+export function pauseLoop(ws) {
+  mkdirSync(paths(ws).state, { recursive: true });
+  writeFileSync(paths(ws).pause, now());
+}
+
+export function resumeLoop(ws) {
+  rmSync(paths(ws).pause, { force: true });
+}
+
+export async function pauseTask(ws, id) {
+  await updateTasks(ws, (doc) => {
+    const t = find(doc, id);
+    if (t.status === 'done' || t.status === 'skipped') throw new Error(`${id} is already ${t.status}`);
+    t.paused = true;
+  });
+}
+
+export async function resumeTask(ws, id) {
+  await updateTasks(ws, (doc) => {
+    delete find(doc, id).paused;
+  });
+}
+
 export function approve(ws) {
   mkdirSync(paths(ws).state, { recursive: true });
   writeFileSync(paths(ws).approve, now());
@@ -89,7 +112,7 @@ export function statusText(ws) {
   group('needs-human', 'WAITING ON YOU', (t) => `${t.id}: ${t.question}`);
   group('blocked', 'BLOCKED', (t) => `${t.id} — ${t.blockedReason ?? 'see notes'}`);
   group('doing', 'DOING', (t) => `${t.id} — ${t.title} (attempt ${t.attempts})`);
-  group('todo', 'TO DO', (t) => `${t.id} — ${t.title}${t.attempts ? ` (failed ${t.attempts}x)` : ''}`);
+  group('todo', 'TO DO', (t) => `${t.id} — ${t.title}${t.paused ? ' (paused)' : ''}${t.attempts ? ` (failed ${t.attempts}x)` : ''}`);
   return lines.join('\n');
 }
 

@@ -68,6 +68,11 @@ export async function runLoop({ ws, cfg, deps, pollMs = 30_000, once = false, ba
 
   try {
     for (;;) {
+      if (existsSync(p.pause) && !existsSync(p.stop)) {
+        beat({ state: 'paused', task: null, role: null, stage: null });
+        await sleep(Math.min(pollMs, 1000));
+        continue;
+      }
       beat({ state: 'running', stage: 'pick' });
       const r = await runRound({ ws, cfg, deps: roundDeps });
       if (r.state !== 'backoff') backoffs = 0;

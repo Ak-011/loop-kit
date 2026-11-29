@@ -21,6 +21,7 @@ export function paths(ws) {
     logs: join(state, 'logs'),
     stop: join(state, 'STOP'),
     approve: join(state, 'APPROVE'),
+    pause: join(state, 'PAUSE'),
     lock: join(state, 'lock'),
     heartbeat: join(state, 'loop.json'),
   };

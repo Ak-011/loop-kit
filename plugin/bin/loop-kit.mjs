@@ -12,7 +12,7 @@ import { runLoop } from '../lib/loop.mjs';
 import { runClaude } from '../lib/agent.mjs';
 import { makeNotifier, send } from '../lib/notify.mjs';
 import { runShell, git } from '../lib/exec.mjs';
-import { answerTask, skipTask, retryTask, addNote, requestStop, statusText, initWorkspace, heartbeat, pidAlive, approve } from '../lib/commands.mjs';
+import { answerTask, skipTask, retryTask, addNote, requestStop, statusText, initWorkspace, heartbeat, pidAlive, approve, pauseLoop, resumeLoop, pauseTask, resumeTask } from '../lib/commands.mjs';
 import { detectRepo } from '../lib/detect.mjs';
 import { checkTools, checkUser, checkWorkspace, formatRows, wrapperScript, newTopic } from '../lib/doctor.mjs';
 import { buildState } from '../lib/monitor-state.mjs';
@@ -41,6 +41,8 @@ While it runs (from the desk or a terminal):
   loop-kit note "<text>"              standing instruction for every future worker
   loop-kit skip <ID> ["reason"]       drop a task
   loop-kit retry <ID>                 three fresh attempts for a blocked task
+  loop-kit pause [ID]                 hold the loop after this step, or hold just one task
+  loop-kit resume [ID]                carry on (the loop, or that task)
   loop-kit approve                    start now instead of waiting out the hold
   loop-kit stop                       stop after the current step (or cancel during the hold)
   loop-kit notify-test                send a test notification
@@ -259,6 +261,24 @@ Next:
     if (!pos[0]) die('usage: loop-kit retry <ID>');
     await retryTask(ws(), pos[0]);
     console.log(`${pos[0]} queued with fresh attempts.`);
+  },
+  pause: async () => {
+    const w = ws();
+    if (pos[0]) {
+      await pauseTask(w, pos[0]);
+      return console.log(`${pos[0]} paused; the loop works around it. \`loop-kit resume ${pos[0]}\` to bring it back.`);
+    }
+    pauseLoop(w);
+    console.log('Pausing: the loop holds after the current step. `loop-kit resume` to carry on.');
+  },
+  resume: async () => {
+    const w = ws();
+    if (pos[0]) {
+      await resumeTask(w, pos[0]);
+      return console.log(`${pos[0]} back in the queue.`);
+    }
+    resumeLoop(w);
+    console.log('Resumed.');
   },
   approve: () => {
     const w = ws();

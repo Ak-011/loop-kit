@@ -184,3 +184,20 @@ test('a rate limit backs off without using up an attempt', async () => {
   assert.equal(t.status, 'todo');
   assert.equal(t.attempts, 0);
 });
+
+test('tokens from each agent call add up per task and per run; a token budget stops the loop', async () => {
+  const { ws } = workspace([task('A'), task('B')], { budget: { perTaskUsd: 3, perRunUsd: 50, tokens: 1500 } });
+  const { deps } = fakeDeps();
+  const inner = deps.runAgent;
+  deps.runAgent = async (a) => ({ ...(await inner(a)), tokens: { input: 400, output: 100, cacheRead: 200, cacheWrite: 0, total: 700 } });
+  await round(ws, deps);
+  const doc = readTasks(ws);
+  assert.equal(doc.tokens.total, 1400);
+  assert.equal(doc.tokens.output, 200);
+  assert.equal(doc.tasks[0].tokens.total, 1400);
+  assert.equal(doc.tasks[0].tokensByRole.review.total, 700);
+  assert.equal((await round(ws, deps)).state, 'continue');
+  const r = await round(ws, deps);
+  assert.equal(r.state, 'budget');
+  assert.match(r.message, /token budget/);
+});

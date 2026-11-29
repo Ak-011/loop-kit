@@ -70,7 +70,10 @@ export function runClaude({ claudeBin = 'claude', cwd, prompt, resultPath, ws, t
       const parsed = lastJson(out);
       const costUsd = Number(parsed?.total_cost_usd) || 0;
       if (!parsed) return resolve({ costUsd, error: `claude exited ${code} without json output: ${err.slice(-300)}` });
-      resolve({ costUsd, error: parsed.is_error ? String(parsed.result || parsed.subtype || 'claude reported an error').slice(0, 500) : null });
+      const u = parsed.usage ?? {};
+      const tokens = { input: u.input_tokens ?? 0, output: u.output_tokens ?? 0, cacheRead: u.cache_read_input_tokens ?? 0, cacheWrite: u.cache_creation_input_tokens ?? 0 };
+      tokens.total = tokens.input + tokens.output + tokens.cacheRead + tokens.cacheWrite;
+      resolve({ costUsd, tokens, error: parsed.is_error ? String(parsed.result || parsed.subtype || 'claude reported an error').slice(0, 500) : null });
     });
     child.stdin.on('error', () => {});
     child.stdin.end(prompt);

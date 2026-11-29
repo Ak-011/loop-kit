@@ -60,7 +60,7 @@ export function pickNext(doc) {
   const byId = new Map(doc.tasks.map((t) => [t.id, t]));
   return (
     doc.tasks.find(
-      (t) => t.status === 'todo' && (t.depends_on ?? []).every((dep) => FINISHED.has(byId.get(dep)?.status)),
+      (t) => t.status === 'todo' && !t.paused && (t.depends_on ?? []).every((dep) => FINISHED.has(byId.get(dep)?.status)),
     ) ?? null
   );
 }
@@ -74,7 +74,11 @@ export function exitState(doc) {
 export function counts(doc) {
   const out = { total: doc.tasks.length };
   for (const s of STATUSES) out[s] = 0;
-  for (const t of doc.tasks) out[t.status] = (out[t.status] ?? 0) + 1;
+  out.paused = 0;
+  for (const t of doc.tasks) {
+    out[t.status] = (out[t.status] ?? 0) + 1;
+    if (t.paused && !FINISHED.has(t.status)) out.paused++;
+  }
   return out;
 }
 

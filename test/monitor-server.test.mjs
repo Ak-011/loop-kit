@@ -95,3 +95,30 @@ test('state includes task details for the drawer', async () => {
     mon.close();
   }
 });
+
+test('pause/resume for a task and for the loop go through the action API', async () => {
+  const { ws, mon, post } = await boot([task('A')]);
+  try {
+    assert.equal((await post({ action: 'pause-task', id: 'A' })).status, 200);
+    assert.equal(readTasks(ws).tasks[0].paused, true);
+    assert.equal((await post({ action: 'resume-task', id: 'A' })).status, 200);
+    assert.equal(readTasks(ws).tasks[0].paused, undefined);
+    assert.equal((await post({ action: 'pause' })).status, 200);
+    assert.ok(readFileSync(paths(ws).pause, 'utf8'));
+    assert.equal((await post({ action: 'resume' })).status, 200);
+  } finally {
+    mon.close();
+  }
+});
+
+test('start refuses while a loop is alive', async () => {
+  const { ws, mon, post } = await boot([task('A')]);
+  try {
+    const { writeJsonAtomic } = await import('../plugin/lib/workspace.mjs');
+    writeJsonAtomic(paths(ws).heartbeat, { pid: process.pid, state: 'running' });
+    const r = await post({ action: 'start' });
+    assert.equal(r.status, 409);
+  } finally {
+    mon.close();
+  }
+});

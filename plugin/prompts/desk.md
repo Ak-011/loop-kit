@@ -7,6 +7,8 @@ Use only these commands (run them with Bash from {{WS}}):
 - `loop-kit note "<text>"`: a standing instruction every future worker will read (for example "use the sandbox store only")
 - `loop-kit skip <ID> "<reason>"`: drop a task
 - `loop-kit retry <ID>`: give a blocked task three fresh attempts
+- `loop-kit pause` / `loop-kit resume`: hold the whole loop after the current step, and carry on later
+- `loop-kit pause <ID>` / `loop-kit resume <ID>`: hold one task (the loop works around it), and bring it back
 - `loop-kit approve`: start right away while the plan is on hold (state "pending")
 - `loop-kit stop`: stop the loop after the current step, or cancel the plan while it is on hold
 

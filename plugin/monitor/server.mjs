@@ -8,13 +8,16 @@ import { fileURLToPath } from 'node:url';
 import { buildState, watchdog, monitorShouldExit } from '../lib/monitor-state.mjs';
 import { paths, loadProject, loadUser } from '../lib/workspace.mjs';
 import { makeNotifier } from '../lib/notify.mjs';
-import { answerTask, addNote, skipTask, retryTask, requestStop, approve, heartbeat, pidAlive } from '../lib/commands.mjs';
+import { answerTask, addNote, skipTask, retryTask, requestStop, approve, heartbeat, pidAlive, pauseLoop, resumeLoop, pauseTask, resumeTask } from '../lib/commands.mjs';
+import { spawn } from 'node:child_process';
+import { openSync, mkdirSync } from 'node:fs';
 
 const PAGE = join(dirname(fileURLToPath(import.meta.url)), 'index.html');
+const CLI = join(dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'loop-kit.mjs');
 
 function signature(ws) {
   const p = paths(ws);
-  return [p.tasks, p.events, p.heartbeat, p.checks, p.notifications]
+  return [p.tasks, p.events, p.heartbeat, p.checks, p.notifications, p.pause, p.stop]
     .map((f) => {
       try {
         const s = statSync(f);
@@ -81,6 +84,26 @@ export function startMonitor(ws, { port, host = '127.0.0.1', log = console.log, 
             if (!hb || hb.state !== 'pending' || !pidAlive(hb.pid)) return send(res, 409, { error: 'the loop is not holding a plan' });
             approve(ws);
             return send(res, 200, { ok: true, message: 'Starting now' });
+          }
+          case 'pause':
+            pauseLoop(ws);
+            return send(res, 200, { ok: true, message: 'Pausing: the loop holds after the current step' });
+          case 'resume':
+            resumeLoop(ws);
+            return send(res, 200, { ok: true, message: 'Resumed' });
+          case 'pause-task':
+            await pauseTask(ws, String(id));
+            return send(res, 200, { ok: true, message: `${id} paused; the loop works around it` });
+          case 'resume-task':
+            await resumeTask(ws, String(id));
+            return send(res, 200, { ok: true, message: `${id} back in the queue` });
+          case 'start': {
+            const hb = heartbeat(ws);
+            if (hb && pidAlive(hb.pid) && ['running', 'waiting', 'pending', 'paused'].includes(hb.state)) return send(res, 409, { error: 'the loop is already running' });
+            mkdirSync(paths(ws).state, { recursive: true });
+            const log = openSync(join(paths(ws).state, 'start.log'), 'a');
+            spawn(process.execPath, [CLI, 'start', '--ws', ws, '--background'], { detached: true, stdio: ['ignore', log, log] }).unref();
+            return send(res, 200, { ok: true, message: 'Starting: preflight runs first (repo checks), then the loop. Details in .loop/start.log' });
           }
           case 'stop':
             requestStop(ws);

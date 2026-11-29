@@ -168,3 +168,26 @@ test('heartbeat reports the stage: implement, verify, review, commit', async () 
   assert.deepEqual([...new Set(seen)], ['implement', 'verify', 'review', 'commit']);
   assert.equal(peek(), null, 'cleared when finished');
 });
+
+test('pause holds the loop between steps; resume carries on', async () => {
+  const { pauseLoop, resumeLoop } = await import('../plugin/lib/commands.mjs');
+  const { ws } = workspace([task('A'), task('B')]);
+  const { d } = deps();
+  pauseLoop(ws);
+  const loop = runLoop({ ws, cfg: loadProject(ws), deps: d, pollMs: 10 });
+  await new Promise((r) => setTimeout(r, 150));
+  assert.equal(JSON.parse(readFileSync(paths(ws).heartbeat, 'utf8')).state, 'paused');
+  assert.deepEqual(readTasks(ws).tasks.map((x) => x.status), ['todo', 'todo'], 'nothing ran while paused');
+  resumeLoop(ws);
+  assert.equal((await loop).state, 'done');
+});
+
+test('pauseTask and resumeTask', async () => {
+  const { pauseTask, resumeTask } = await import('../plugin/lib/commands.mjs');
+  const { ws } = workspace([task('A'), task('B', { status: 'done' })]);
+  await pauseTask(ws, 'A');
+  assert.equal(readTasks(ws).tasks[0].paused, true);
+  await assert.rejects(pauseTask(ws, 'B'), /B is already done/);
+  await resumeTask(ws, 'A');
+  assert.equal(readTasks(ws).tasks[0].paused, undefined);
+});

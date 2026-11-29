@@ -18,6 +18,9 @@ export async function runRound({ ws, cfg, deps }) {
   if ((doc.spentUsd ?? 0) >= cfg.budget.perRunUsd) {
     return { state: 'budget', message: `run budget $${cfg.budget.perRunUsd} used up ($${round2(doc.spentUsd)})` };
   }
+  if (cfg.budget.tokens && (doc.tokens?.total ?? 0) >= cfg.budget.tokens) {
+    return { state: 'budget', message: `token budget ${cfg.budget.tokens} used up (${doc.tokens.total})` };
+  }
   const exit = exitState(doc);
   if (exit !== 'runnable') return { state: exit };
 
@@ -102,10 +105,12 @@ export async function runRound({ ws, cfg, deps }) {
 async function callAgent(ctx, role, prompt, resultPath) {
   const { ws, cfg, deps, task, repo, repoName, attempt } = ctx;
   let cost = 0;
+  let tokens = null;
   let error = null;
   try {
     const r = await deps.runAgent({ role, task, cwd: repo.path, prompt, resultPath, budgetUsd: cfg.budget.perTaskUsd, ws, cfg, repoName, attempt });
     cost = Number(r?.costUsd) || 0;
+    tokens = r?.tokens ?? null;
     if (r?.error) error = r.error;
   } catch (e) {
     error = e.message;
@@ -114,6 +119,11 @@ async function callAgent(ctx, role, prompt, resultPath) {
     d.spentUsd = round2((d.spentUsd ?? 0) + cost);
     const t = byId(d, task.id);
     t.spentUsd = round2((t.spentUsd ?? 0) + cost);
+    if (tokens) {
+      d.tokens = addTokens(d.tokens, tokens);
+      t.tokens = addTokens(t.tokens, tokens);
+      t.tokensByRole = { ...(t.tokensByRole ?? {}), [role]: addTokens(t.tokensByRole?.[role], tokens) };
+    }
   });
   let result = null;
   if (existsSync(resultPath)) {
@@ -217,6 +227,8 @@ function clearLeftovers(doc, repoName, taskId) {
 }
 
 const byId = (doc, id) => doc.tasks.find((t) => t.id === id);
+const TOKEN_KEYS = ['input', 'output', 'cacheRead', 'cacheWrite', 'total'];
+const addTokens = (a = {}, b = {}) => Object.fromEntries(TOKEN_KEYS.map((k) => [k, (a[k] ?? 0) + (b[k] ?? 0)]));
 const round2 = (n) => Math.round(n * 100) / 100;
 const tail = (s, n) => (s.length > n ? '…' + s.slice(-n) : s);
 const firstLine = (s) => s.split('\n')[0].slice(0, 200);

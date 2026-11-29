@@ -171,3 +171,14 @@ test('agentEnv drops the parent Claude session identity and, by default, the API
   for (const k of ['ANTHROPIC_API_KEY', 'CLAUDECODE', 'CLAUDE_CODE_SESSION_ID', 'CLAUDE_CODE_MESSAGING_SOCKET', 'CLAUDE_PID']) assert.equal(e[k], undefined, k);
   assert.equal(agentEnv(base, { useApiKey: true }).ANTHROPIC_API_KEY, 'k');
 });
+
+test('runClaude reads token usage from the json output', async () => {
+  const bin = tempDir('bin-');
+  const fake = join(bin, 'claude');
+  writeFileSync(fake, `#!/usr/bin/env node
+process.stdin.resume(); process.stdin.on('end', () => process.stdout.write(JSON.stringify({ is_error: false, total_cost_usd: 0.1, usage: { input_tokens: 10, output_tokens: 20, cache_read_input_tokens: 300, cache_creation_input_tokens: 40 } })));`);
+  chmodSync(fake, 0o755);
+  const ws = tempDir('ws-');
+  const r = await runClaude({ claudeBin: fake, cwd: ws, prompt: 'x', resultPath: join(ws, 'r.json'), ws, task: { id: 'A' }, role: 'implement', attempt: 1, budgetUsd: 1, permissionMode: 'auto', timeoutMs: 20000, kitRoot: '/kit' });
+  assert.deepEqual(r.tokens, { input: 10, output: 20, cacheRead: 300, cacheWrite: 40, total: 370 });
+});
