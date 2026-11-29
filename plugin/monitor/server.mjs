@@ -10,7 +10,7 @@ import { probeUsage as realProbe } from '../lib/agent.mjs';
 import { writeJsonAtomic } from '../lib/workspace.mjs';
 import { paths, loadProject, loadUser } from '../lib/workspace.mjs';
 import { makeNotifier } from '../lib/notify.mjs';
-import { answerTask, addNote, addTaskHint, skipTask, retryTask, requestStop, approve, heartbeat, pidAlive, pauseLoop, resumeLoop, pauseTask, resumeTask } from '../lib/commands.mjs';
+import { answerTask, addNote, addTaskHint, skipTask, retryTask, requestStop, approve, heartbeat, pidAlive, pauseLoop, resumeLoop, pauseTask, resumeTask, prioritizeTask, moveTask, preemptTask } from '../lib/commands.mjs';
 import { spawn } from 'node:child_process';
 import { openSync, mkdirSync } from 'node:fs';
 
@@ -110,6 +110,18 @@ export function startMonitor(ws, { port, host = '127.0.0.1', log = console.log, 
             const log = openSync(join(paths(ws).state, 'start.log'), 'a');
             spawn(process.execPath, [CLI, 'start', '--ws', ws, '--background'], { detached: true, stdio: ['ignore', log, log] }).unref();
             return send(res, 200, { ok: true, message: 'Starting: preflight runs first (repo checks), then the loop. Details in .loop/start.log' });
+          }
+          case 'prioritize':
+            const { waitsFor } = await prioritizeTask(ws, String(id));
+            return send(res, 200, { ok: true, message: waitsFor.length ? `${id} is first in line, but it still waits for ${waitsFor.map((w) => `${w.id} (${w.why})`).join(', ')}` : `${id} is next in line` });
+          case 'move':
+            await moveTask(ws, String(id), body.before ? String(body.before) : null);
+            return send(res, 200, { ok: true, message: `${id} moved` });
+          case 'preempt': {
+            const hb = heartbeat(ws);
+            if (!hb || !pidAlive(hb.pid) || hb.state !== 'running' || hb.task !== id) return send(res, 409, { error: `${id} is not running right now` });
+            await preemptTask(ws, String(id), { pause: !!body.pause });
+            return send(res, 200, { ok: true, message: `Stopping ${id} now; the loop picks the next task` });
           }
           case 'stop':
             requestStop(ws);

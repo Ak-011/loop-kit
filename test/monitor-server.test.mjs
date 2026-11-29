@@ -167,3 +167,17 @@ test('state carries PRD progress and per-task conversation', async () => {
     mon.close();
   }
 });
+
+test('prioritize, move and preempt go through the action API', async () => {
+  const { ws, mon, post } = await boot([task('A'), task('B'), task('C')]);
+  try {
+    assert.equal((await post({ action: 'prioritize', id: 'C' })).status, 200);
+    assert.deepEqual(readTasks(ws).tasks.map((t) => t.id), ['C', 'A', 'B']);
+    assert.equal((await post({ action: 'move', id: 'C', before: 'B' })).status, 200);
+    assert.deepEqual(readTasks(ws).tasks.map((t) => t.id), ['A', 'C', 'B']);
+    const r = await post({ action: 'preempt', id: 'A' });
+    assert.equal(r.status, 409, 'A is not running');
+  } finally {
+    mon.close();
+  }
+});

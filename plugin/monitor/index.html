@@ -4,274 +4,388 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Loop Monitor</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect x=%222%22 y=%222%22 width=%2212%22 height=%2212%22 rx=%222%22 fill=%22none%22 stroke=%22%23bf4520%22 stroke-width=%222%22/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ccircle cx=%228%22 cy=%228%22 r=%225.5%22 fill=%22none%22 stroke=%22%23bf4520%22 stroke-width=%222%22/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-  /* Skin: diagram-design tokens (style-guide.md). Status colours are muted editorial tones from its
-     series palette, always paired with a text label so colour is never the only signal. Accent = "now". */
+  /* Skin: diagram-design tokens. Accent orange = "now" only. Status colours sit far apart in hue
+     (sage, ochre, crimson, dusty blue) and always come with a label or a shape. */
   :root {
-    --paper: #f5f5f5; --paper-2: #ececec; --card: #ffffff;
-    --ink: #2d3142; --muted: #4f5d75; --soft: #5a6580;
-    --rule: rgba(45,49,66,0.12); --rule-solid: #bfc0c0;
-    --accent: #bf4520; --accent-tint: rgba(191,69,32,0.09); --on-accent: #ffffff; --link: #2e5aa8;
-    --ok: #4f7347; --ok-tint: rgba(79,115,71,0.11);
-    --ask: #87652b; --ask-tint: rgba(184,145,90,0.18);
-    --bad: #a3343c; --bad-tint: rgba(163,52,60,0.09);
-    --hold: #4a6a90; --hold-tint: rgba(74,106,144,0.11);
-    --idle: #8a91a3; --idle-tint: rgba(45,49,66,0.03);
-    --store: rgba(45,49,66,0.05);
+    --paper: #f5f5f5; --card: #ffffff;
+    --ink: #2d3142; --muted: #4f5d75; --soft: #636d84;
+    --rule: rgba(45,49,66,0.10); --rule-solid: #cfd0d2;
+    --primary: #2d3142; --on-primary: #f5f5f5;
+    --accent: #bf4520; --accent-tint: rgba(191,69,32,0.08);
+    --ok: #4f7347; --ok-tint: rgba(79,115,71,0.10);
+    --ask: #7a5a1c; --ask-tint: rgba(170,128,48,0.14);
+    --bad: #a8264f; --bad-tint: rgba(168,38,79,0.08);
+    --hold: #4a6a90; --hold-tint: rgba(74,106,144,0.10);
+    --idle: #8a91a3;
+    --store: rgba(45,49,66,0.045);
     --serif: 'Instrument Serif', Georgia, serif;
     --sans: 'Geist', system-ui, -apple-system, sans-serif;
     --mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    --row: 60px;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --paper: #2d3142; --paper-2: #262a39; --card: #343849;
-      --ink: #f5f5f5; --muted: #bfc0c0; --soft: #949eb2;
-      --rule: rgba(245,245,245,0.12); --rule-solid: rgba(191,192,192,0.25);
-      --accent: #f08a59; --accent-tint: rgba(240,138,89,0.12); --on-accent: #111111; --link: #739fdf;
-      --ok: #9cbf8f; --ok-tint: rgba(156,191,143,0.13);
-      --ask: #dcb57e; --ask-tint: rgba(220,181,126,0.14);
-      --bad: #ec8a8f; --bad-tint: rgba(236,138,143,0.12);
-      --hold: #8fb0d6; --hold-tint: rgba(143,176,214,0.12);
-      --idle: #8a91a3; --idle-tint: rgba(245,245,245,0.03);
-      --store: rgba(245,245,245,0.05);
+      --paper: #2a2e3d; --card: #323646;
+      --ink: #eef0f3; --muted: #c3c6cd; --soft: #9da5b6;
+      --rule: rgba(245,245,245,0.09); --rule-solid: rgba(191,192,192,0.22);
+      --primary: #cdd2dc; --on-primary: #1f2230;
+      --accent: #f08a59; --accent-tint: rgba(240,138,89,0.12);
+      --ok: #9cbf8f; --ok-tint: rgba(156,191,143,0.12);
+      --ask: #d9b46a; --ask-tint: rgba(217,180,106,0.13);
+      --bad: #f08aa8; --bad-tint: rgba(240,138,168,0.11);
+      --hold: #94b4d9; --hold-tint: rgba(148,180,217,0.12);
+      --idle: #858c9e;
+      --store: rgba(245,245,245,0.045);
     }
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
   html, body { margin: 0; background: var(--paper); color: var(--ink); }
   body { font: 14px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
-
-  /* ---------- layout ---------- */
-  .app { display: grid; grid-template-columns: 384px minmax(0, 1fr); min-height: 100vh; }
-  .left { position: sticky; top: 0; height: 100vh; overflow-y: auto; background: var(--paper-2); border-right: 1px solid var(--rule); padding: 24px 22px; display: flex; flex-direction: column; gap: 20px; }
-  .right { min-width: 0; padding: 24px 32px 64px; display: flex; flex-direction: column; gap: 28px; }
-  @media (max-width: 1039px) {
-    .app { grid-template-columns: 1fr; }
-    .left { position: static; height: auto; border-right: 0; border-bottom: 1px solid var(--rule); }
-    .right { padding: 24px 16px 48px; }
-  }
-  @media (max-width: 489px) { .left { padding: 20px 16px; } }
-
-  .eyebrow { font: 500 10px/1 var(--mono); letter-spacing: 0.18em; text-transform: uppercase; color: var(--soft); margin: 0 0 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .eyebrow .aside { letter-spacing: 0.06em; text-transform: none; }
+  button { font: inherit; color: inherit; }
   .mono { font-family: var(--mono); }
   .soft { color: var(--soft); }
-  h1 { font: 400 38px/1.02 var(--serif); margin: 0; letter-spacing: -0.01em; word-break: break-word; }
+  .eyebrow { font: 500 10px/1 var(--mono); letter-spacing: 0.16em; text-transform: uppercase; color: var(--soft); margin: 0 0 12px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .eyebrow .aside { letter-spacing: 0; text-transform: none; font-size: 11px; }
   h2 { font: 400 26px/1.1 var(--serif); margin: 0; }
-  .sub { font: 12px/1.4 var(--mono); color: var(--soft); margin: 4px 0 0; }
-  .sechead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 16px; margin-bottom: 12px; }
-  .callout { font: italic 400 16px/1.35 var(--serif); color: var(--muted); }
-  .card { background: var(--card); border: 1px solid var(--rule); border-radius: 6px; }
+  .empty { font: italic 400 16px/1.4 var(--serif); color: var(--soft); padding: 10px 0; }
+  :focus-visible { outline: 2px solid var(--hold); outline-offset: 2px; }
 
-  /* ---------- status chips: colour + label, rx 2 ---------- */
-  .chip { display: inline-flex; align-items: center; gap: 5px; font: 500 9px/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; padding: 4px 6px; border: 0.8px solid; border-radius: 2px; white-space: nowrap; }
-  .chip::before { content: ''; width: 6px; height: 6px; border-radius: 1px; background: currentColor; }
+  /* ---------- status vocabulary ---------- */
+  .chip { display: inline-flex; align-items: center; gap: 6px; font: 500 11px/1 var(--mono); letter-spacing: 0.02em; padding: 4px 7px; border: 1px solid; border-radius: 4px; white-space: nowrap; }
+  .chip::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
   .c-done { color: var(--ok); border-color: var(--ok); background: var(--ok-tint); }
-  .c-now, .c-doing, .c-running { color: var(--accent); border-color: var(--accent); background: var(--accent-tint); }
-  .c-asking, .c-needs-human, .c-waiting, .c-pending { color: var(--ask); border-color: var(--ask); background: var(--ask-tint); }
-  .c-blocked, .c-died, .c-failed { color: var(--bad); border-color: var(--bad); border-style: dashed; background: var(--bad-tint); }
+  .c-now { color: var(--accent); border-color: var(--accent); background: var(--accent-tint); }
+  .c-asking { color: var(--ask); border-color: var(--ask); background: var(--ask-tint); }
+  .c-blocked, .c-died { color: var(--bad); border-color: var(--bad); border-style: dashed; background: var(--bad-tint); }
   .c-paused { color: var(--hold); border-color: var(--hold); border-style: dashed; background: var(--hold-tint); }
-  .c-todo, .c-skipped, .c-unplanned, .c-stopped, .c-finished, .c-idle { color: var(--idle); border-color: var(--rule-solid); background: transparent; }
-  .c-partial { color: var(--ok); border-color: var(--ok); border-style: dashed; background: transparent; }
-  .dot { width: 8px; height: 8px; border-radius: 2px; flex: none; display: inline-block; }
-  .d-done { background: var(--ok); } .d-doing, .d-now { background: var(--accent); } .d-asking { background: var(--ask); }
-  .d-blocked { background: var(--bad); } .d-partial { background: linear-gradient(90deg, var(--ok) 50%, var(--rule-solid) 50%); }
-  .d-todo { background: var(--rule-solid); } .d-unplanned { background: transparent; box-shadow: inset 0 0 0 1px var(--idle); }
+  .c-todo, .c-skipped, .c-idle, .c-stopped { color: var(--idle); border-color: var(--rule-solid); background: transparent; }
+  /* the loop's own state is not a task status: ink text, small coloured dot */
+  .lstate { display: inline-flex; align-items: center; gap: 7px; font: 500 12px/1 var(--sans); color: var(--ink); padding: 5px 9px; border: 1px solid var(--rule-solid); border-radius: 999px; white-space: nowrap; }
+  .lstate i { width: 7px; height: 7px; border-radius: 50%; background: var(--idle); }
+  .lstate.running i { background: var(--ok); animation: blink 1.6s infinite; }
+  .lstate.waiting i, .lstate.pending i { background: var(--ask); }
+  .lstate.paused i { background: var(--hold); }
+  .lstate.died i { background: var(--bad); }
+  @keyframes blink { 50% { opacity: .35; } }
 
-  /* ---------- controls ---------- */
-  .btn { display: inline-flex; align-items: center; gap: 6px; font: 500 10px/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; padding: 9px 12px; border: 1px solid var(--ink); border-radius: 4px; background: transparent; color: var(--ink); cursor: pointer; white-space: nowrap; }
-  .btn:hover { background: var(--store); }
-  .btn.solid { background: var(--ink); color: var(--paper); }
-  .btn.accent { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
-  .btn.ghost-accent { border-color: var(--accent); color: var(--accent); }
-  .btn.big { padding: 12px 16px; font-size: 11px; flex: 1; justify-content: center; }
-  .btn.sm { padding: 6px 9px; font-size: 9px; }
-  .btn.armed { border-style: dashed; }
-  .btn[disabled] { opacity: 0.45; cursor: default; }
-  .btn kbd, .kbd { font: 500 9px/1 var(--mono); border: 0.8px solid currentColor; border-radius: 2px; padding: 2px 4px; opacity: 0.7; }
-  .btn:focus-visible, textarea:focus-visible, input:focus-visible, .grow:focus-visible, .tab:focus-visible, .linkish:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
-  .controls { display: flex; flex-wrap: wrap; gap: 8px; }
-  textarea, input.text { width: 100%; font: 14px/1.45 var(--sans); color: var(--ink); background: var(--card); border: 1px solid var(--rule-solid); border-radius: 4px; padding: 10px 12px; }
-  textarea { resize: vertical; min-height: 60px; }
-  .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-  .linkish { background: none; border: 0; padding: 0; font: inherit; color: var(--link); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
-
-  /* ---------- left blocks ---------- */
-  .block { border-top: 1px solid var(--rule); padding-top: 16px; }
-  .big { font: 400 44px/1 var(--serif); font-variant-numeric: tabular-nums; }
-  .big small { font: 400 12px/1.3 var(--mono); color: var(--soft); margin-left: 8px; letter-spacing: 0; }
-  .meter { height: 4px; background: var(--rule); border-radius: 1px; overflow: hidden; margin: 8px 0 6px; }
-  .meter span { display: block; height: 100%; background: var(--ink); }
+  /* ---------- buttons & inputs: one primary style ---------- */
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; font: 500 13px/1 var(--sans); padding: 9px 13px; border: 1px solid var(--rule-solid); border-radius: 6px; background: var(--card); color: var(--ink); cursor: pointer; white-space: nowrap; transition: border-color .12s, background .12s; }
+  .btn:hover { border-color: var(--ink); }
+  .btn.primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+  .btn.danger { border-color: var(--bad); color: var(--bad); background: transparent; }
+  .btn.quiet { border-color: transparent; background: transparent; color: var(--muted); }
+  .btn.quiet:hover { background: var(--store); color: var(--ink); }
+  .btn.sm { padding: 7px 10px; font-size: 12.5px; }
+  .btn.armed { border-style: dashed; border-color: var(--bad); color: var(--bad); }
+  .btn[disabled] { opacity: .45; cursor: default; }
+  kbd { font: 500 10px/1 var(--mono); border: 1px solid var(--rule-solid); border-radius: 3px; padding: 2px 5px; color: var(--muted); background: var(--card); }
+  textarea, input.text { width: 100%; font: 14px/1.45 var(--sans); color: var(--ink); background: var(--card); border: 1px solid var(--rule-solid); border-radius: 6px; padding: 9px 11px; }
+  textarea { resize: none; min-height: 40px; overflow: hidden; }
+  .meter { height: 4px; background: var(--rule); border-radius: 2px; overflow: hidden; }
+  .meter span { display: block; height: 100%; background: var(--ink); border-radius: 2px; }
   .meter.hot span { background: var(--accent); }
-  .meterline { display: flex; justify-content: space-between; gap: 8px; font: 12px/1.25 var(--mono); color: var(--muted); }
-  .meterline b { font: 400 20px/1 var(--serif); color: var(--ink); }
-  .kv { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; font: 12px/1.2 var(--mono); margin: 0; }
-  .kv dt { color: var(--soft); display: flex; align-items: center; gap: 6px; } .kv dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
-  .sw { width: 8px; height: 8px; border-radius: 1px; display: inline-block; }
-  details > summary { cursor: pointer; font: 11px/1.4 var(--mono); color: var(--muted); margin-top: 10px; list-style: none; }
-  details > summary::before { content: '+ '; } details[open] > summary::before { content: '– '; }
-  details .kv { margin-top: 8px; }
+  .link { background: none; border: 0; padding: 0; color: var(--ink); cursor: pointer; font: 500 12px/1 var(--sans); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--rule-solid); }
+  .link:hover { text-decoration-color: var(--ink); }
 
-  .prdbar { display: flex; gap: 2px; height: 10px; margin: 14px 0 12px; }
-  .prdbar span { height: 100%; border-radius: 1px; min-width: 3px; position: relative; overflow: hidden; background: var(--rule); }
-  .prdbar span i { position: absolute; inset: 0 auto 0 0; display: block; }
-  .secs { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-  .secs li { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 8px; align-items: center; font-size: 13px; }
-  .secs li.sub3 { padding-left: 14px; font-size: 12px; }
-  .secs .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .secs .ct { font: 11px/1 var(--mono); color: var(--soft); font-variant-numeric: tabular-nums; }
-  .secs li.gap .nm { color: var(--soft); font-style: italic; }
-  .warn { font: 11px/1.4 var(--mono); color: var(--ask); margin-top: 10px; }
+  /* ---------- header ---------- */
+  .top { position: sticky; top: 0; z-index: 5; background: var(--paper); border-bottom: 1px solid var(--rule); }
+  .top-in { display: grid; grid-template-columns: minmax(0, auto) minmax(260px, 1fr) auto; align-items: center; gap: 12px 28px; padding: 14px 28px 10px; }
+  .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .brand .kit { font: 500 10px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--soft); }
+  .brand h1 { font: 400 30px/1 var(--serif); margin: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .prdmini { display: grid; grid-template-columns: auto minmax(80px, 1fr); grid-template-rows: auto auto; column-gap: 12px; row-gap: 5px; align-items: center; max-width: 460px; }
+  .prdmini b { grid-row: 1 / 3; font: 400 30px/1 var(--serif); font-variant-numeric: tabular-nums; }
+  .prdmini .meter { height: 6px; } .prdmini .meter span { background: var(--ok); }
+  .prdmini small { font: 12px/1.2 var(--sans); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .topctl { display: flex; align-items: center; gap: 16px; }
+  .topctl .pair { display: flex; gap: 8px; }
+  .strip { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 0 28px 12px; font: 12px/1.2 var(--mono); color: var(--muted); }
+  .strip b { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; }
+  .strip .hot { color: var(--accent); }
+  @media (max-width: 1039px) {
+    .top-in { grid-template-columns: 1fr auto; padding: 12px 16px 8px; }
+    .prdmini { grid-column: 1 / -1; grid-row: 2; max-width: none; }
+    .strip { padding: 0 16px 10px; }
+  }
+  @media (max-width: 489px) { .topctl .meta { display: none; } .brand .kit { display: none; } .brand h1 { font-size: 24px; } .brand { flex-wrap: wrap; } .topctl .btn { padding: 8px 10px; } }
 
-  .ask { background: var(--accent-tint); border: 1px solid var(--accent); border-radius: 6px; padding: 14px; }
-  .ask .eyebrow { color: var(--accent); }
-  .q + .q { border-top: 1px solid var(--rule); margin-top: 14px; padding-top: 14px; }
-  .q .title { font: 600 14px/1.4 var(--sans); } .q .title .mono { font-weight: 500; margin-right: 8px; }
-  .q p { margin: 6px 0 10px; font-size: 14px; }
-  .hint { font: 11px/1.45 var(--mono); color: var(--muted); margin-top: 8px; }
+  /* ---------- layout ---------- */
+  .layout { display: grid; grid-template-columns: 296px minmax(0, 1fr); align-items: start; }
+  .side { padding: 24px 22px 40px 28px; display: flex; flex-direction: column; gap: 26px; border-right: 1px solid var(--rule); min-height: calc(100vh - 110px); }
+  .main { min-width: 0; padding: 24px 28px 64px; display: flex; flex-direction: column; gap: 30px; }
+  @media (max-width: 1039px) {
+    .layout { grid-template-columns: 1fr; }
+    .main { order: -1; padding: 18px 16px 24px; }
+    .side { border-right: 0; border-top: 1px solid var(--rule); padding: 20px 16px 40px; min-height: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 24px 32px; }
+  }
+
+  /* side: PRD sections */
+  .secs { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+  .sec { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 10px; align-items: center; padding: 8px 10px; border-radius: 6px; cursor: pointer; border: 1px solid transparent; }
+  .sec:hover { background: var(--store); }
+  .sec.on { background: var(--card); border-color: var(--rule-solid); }
+  .sec .nm { font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sec.l3 { margin-left: 14px; } .sec.l3 .nm { font-size: 13px; color: var(--muted); }
+  .sec .ct { font: 12px/1 var(--mono); color: var(--soft); font-variant-numeric: tabular-nums; }
+  .sec .bar { grid-column: 1 / -1; height: 3px; background: var(--rule); border-radius: 2px; overflow: hidden; }
+  .sec .bar i { display: block; height: 100%; background: var(--ok); }
+  .sec.gap .nm { color: var(--soft); font-style: italic; }
+  .sec.gap .ct { color: var(--ask); }
+  .sec.gap .bar { background: repeating-linear-gradient(90deg, var(--rule-solid) 0 4px, transparent 4px 8px); }
+  .stat { display: grid; grid-template-columns: 1fr auto; gap: 7px 10px; align-items: baseline; }
+  .stat .lbl { font: 13px/1.2 var(--sans); color: var(--muted); }
+  .stat .val { font: 400 24px/1 var(--serif); font-variant-numeric: tabular-nums; }
+  .stat .meter, .stat .note { grid-column: 1 / -1; }
+  .stat .note { font: 11.5px/1.3 var(--mono); color: var(--soft); }
+  .stack { display: grid; gap: 16px; }
+  details.more > summary { cursor: pointer; font: 12.5px/1.4 var(--sans); color: var(--muted); list-style: none; margin-top: 12px; }
+  details.more > summary::before { content: '›'; display: inline-block; width: 12px; transition: transform .12s; }
+  details.more[open] > summary::before { transform: rotate(90deg); }
+  .kv { display: grid; grid-template-columns: 1fr auto; gap: 7px 10px; font: 12px/1.2 var(--mono); margin: 10px 0 0; }
+  .kv dt { color: var(--soft); } .kv dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
   .notebox { display: flex; gap: 8px; }
-  .leftfoot { margin-top: auto; font: 11px/1.6 var(--mono); color: var(--soft); border-top: 1px solid var(--rule); padding-top: 12px; }
 
-  /* ---------- matrix ---------- */
-  .figure { overflow: auto; border: 1px solid var(--rule); border-radius: 6px; background: var(--paper); }
-  .figure svg { display: block; }
-  .now { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin: 0 0 12px; }
-  .now .task { font: 600 15px/1.4 var(--sans); } .now .task .mono { font-weight: 500; margin-right: 6px; }
-  .grow { cursor: pointer; outline: none; }
-  .flow { animation: flow 1s linear infinite; }
-  @keyframes flow { to { stroke-dashoffset: -18; } }
-  .legend { display: flex; flex-wrap: wrap; gap: 6px; }
+  /* ---------- needs you ---------- */
+  .sechead { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 10px 16px; margin-bottom: 14px; }
+  .count { font: 400 22px/1 var(--serif); color: var(--soft); margin-left: 6px; }
+  .inbox { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 14px; }
+  @media (max-width: 489px) { .inbox { grid-template-columns: 1fr; } }
+  .ncard { background: var(--card); border: 1px solid var(--rule-solid); border-left: 4px solid var(--ask); border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .ncard.blocked { border-left-color: var(--bad); }
+  .ncard .head { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+  .ncard .title { font: 600 15px/1.35 var(--sans); }
+  .ncard .title .mono { font-weight: 500; color: var(--soft); margin-right: 6px; font-size: 13px; }
+  .ncard .q { font-size: 15px; line-height: 1.5; margin: 0; }
+  .rec { display: flex; gap: 8px; align-items: baseline; font-size: 14px; background: var(--ask-tint); border-radius: 6px; padding: 8px 10px; }
+  .rec b { font: 500 11px/1.4 var(--mono); color: var(--ask); white-space: nowrap; }
+  .ncard .reason { font: 12.5px/1.5 var(--mono); color: var(--muted); background: var(--store); border-radius: 6px; padding: 9px 11px; }
+  .ncard .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .allclear { display: flex; align-items: center; gap: 10px; color: var(--soft); font: italic 400 17px/1.3 var(--serif); padding: 4px 0; }
 
-  /* ---------- task detail ---------- */
-  .detail { padding: 0; }
-  .dhead { padding: 18px 20px 0; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: flex-start; justify-content: space-between; }
-  .dhead h3 { font: 600 18px/1.35 var(--sans); margin: 0 0 6px; } .dhead h3 .mono { font-weight: 500; margin-right: 8px; color: var(--soft); }
-  .dmeta { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; font: 12px/1 var(--mono); color: var(--muted); }
-  .stagedots { display: inline-flex; gap: 3px; align-items: center; }
-  .stagedots i { width: 18px; height: 6px; border-radius: 1px; background: var(--rule); display: block; }
-  .why { margin: 12px 20px 0; padding: 10px 12px; border-left: 3px solid var(--ask); background: var(--ask-tint); font-size: 14px; }
-  .why.bad { border-left-color: var(--bad); background: var(--bad-tint); }
-  .hintbar { display: flex; gap: 8px; padding: 14px 20px 0; flex-wrap: wrap; }
-  .hintbar input { flex: 1 1 280px; }
-  .dtabs { display: flex; gap: 2px; border-bottom: 1px solid var(--rule-solid); padding: 0 12px; margin-top: 16px; overflow-x: auto; }
-  .tab { font: 500 10px/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; color: var(--soft); background: none; border: 0; border-bottom: 2px solid transparent; padding: 12px 10px; cursor: pointer; white-space: nowrap; }
+  /* ---------- task table ---------- */
+  .filters { display: flex; flex-wrap: wrap; gap: 6px; }
+  .fbtn { font: 500 12.5px/1 var(--sans); padding: 7px 11px; border-radius: 999px; border: 1px solid var(--rule-solid); background: transparent; color: var(--muted); cursor: pointer; }
+  .fbtn[aria-pressed="true"] { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+  .fbtn b { font-weight: 500; opacity: .6; margin-left: 5px; font-variant-numeric: tabular-nums; }
+  .tlist { position: relative; background: var(--card); border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; }
+  .thead, .trow { display: grid; grid-template-columns: 30px minmax(220px, 2fr) 320px minmax(150px, 1fr) 52px 64px 64px; align-items: center; column-gap: 14px; padding-right: 16px; }
+  .thead { height: 38px; border-bottom: 1px solid var(--rule); font: 500 12px/1 var(--sans); color: var(--soft); }
+  .thead .stages { display: grid; grid-template-columns: repeat(5, 64px); text-align: center; }
+  .thead .num, .trow .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .trow { min-height: var(--row); border-bottom: 1px solid var(--rule); cursor: pointer; position: relative; }
+  .trow:last-child { border-bottom: 0; }
+  .trow:hover { background: var(--store); }
+  .trow.sel { background: var(--accent-tint); }
+  .trow.dim { opacity: .55; }
+  .tname { min-width: 0; padding: 10px 0; }
+  .tname .t1 { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+  .tname .id { font: 500 11.5px/1 var(--mono); color: var(--soft); flex: none; }
+  .tname .tt { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tname .t2 { font: 12px/1.3 var(--sans); color: var(--soft); margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tname .t2 .waits { color: var(--muted); }
+  .trow .st { font: 12.5px/1.35 var(--sans); }
+  .trow .num { font: 12px/1 var(--mono); color: var(--muted); }
+  .rail { position: absolute; left: 0; top: 38px; pointer-events: none; }
+  .tnote { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 10px; font: 12px/1.4 var(--sans); color: var(--soft); }
+  .tnote .keys { position: relative; }
+  .keypop { position: absolute; right: 0; bottom: 28px; background: var(--card); border: 1px solid var(--rule-solid); border-radius: 8px; padding: 12px 14px; width: 250px; display: grid; grid-template-columns: auto 1fr; gap: 8px 12px; font-size: 12.5px; z-index: 4; }
+  @media (max-width: 1279px) {
+    .thead, .trow { grid-template-columns: 30px minmax(200px, 1fr) 320px minmax(140px, 0.8fr); }
+    .thead .num, .trow .num { display: none; }
+  }
+  @media (max-width: 1039px) {
+    .rail { display: none; }
+    .thead { display: none; }
+    .trow { grid-template-columns: minmax(0, 1fr) 320px; padding: 12px 16px; border-left: 4px solid var(--kc, var(--rule-solid)); row-gap: 6px; }
+    .trow > .railcell { display: none; }
+    .tname { padding: 0; }
+    .trow .st { grid-column: 1 / -1; }
+  }
+  @media (max-width: 639px) {
+    .trow { grid-template-columns: minmax(0, 1fr); }
+    .tnote .keys { display: none; }
+  }
+  @media (max-width: 767px) { .tnote .keys { display: none; } }
+  .trackcell svg { display: block; overflow: visible; }
+
+  /* ---------- activity ---------- */
+  details.activity > summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 10px; font: 500 13px/1.3 var(--sans); color: var(--muted); padding: 6px 0; }
+  details.activity > summary::before { content: '›'; display: inline-block; width: 12px; transition: transform .12s; font-size: 16px; }
+  details.activity[open] > summary::before { transform: rotate(90deg); }
+  details.activity .inner { margin-top: 10px; background: var(--card); border: 1px solid var(--rule); border-radius: 8px; padding: 0 16px 12px; max-height: 380px; overflow: auto; }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--rule); overflow-x: auto; }
+  .tab { font: 500 13px/1 var(--sans); color: var(--soft); background: none; border: 0; border-bottom: 2px solid transparent; padding: 13px 8px; cursor: pointer; white-space: nowrap; }
   .tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--ink); }
-  .dbody { padding: 18px 20px 20px; }
-  .cols { display: grid; grid-template-columns: 1.2fr 1fr; gap: 20px 32px; }
-  @media (max-width: 767px) { .cols { grid-template-columns: 1fr; } }
-  h4 { font: 500 9px/1 var(--mono); letter-spacing: 0.14em; text-transform: uppercase; color: var(--soft); margin: 0 0 10px; }
-  h4 + * { margin-top: 0; }
-  .check { list-style: none; margin: 0 0 16px; padding: 0; display: grid; gap: 6px; }
-  .check li { display: grid; grid-template-columns: 18px 1fr; gap: 6px; }
-  .check li b { font: 600 13px/1.4 var(--mono); color: var(--idle); } .check li.ok b { color: var(--ok); }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; }
-  .codeline { display: flex; gap: 8px; align-items: center; font: 12px/1.4 var(--mono); background: var(--store); border-radius: 4px; padding: 8px 10px; margin-bottom: 16px; }
+  .feed { font: 12px/1.45 var(--mono); }
+  .feed .r { display: grid; grid-template-columns: 62px 96px 80px minmax(0, 1fr); gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--rule); align-items: baseline; }
+  .feed .d { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .feed .tm, .feed .who { color: var(--soft); }
+  .feed .bad { color: var(--bad); } .feed .ok { color: var(--ok); }
+
+  /* ---------- drawer ---------- */
+  .scrim { position: fixed; inset: 0; background: rgba(20,22,30,.16); z-index: 8; }
+  .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 100vw); background: var(--paper); border-left: 1px solid var(--rule-solid); z-index: 9; display: flex; flex-direction: column; transform: translateX(100%); transition: transform .18s ease-out; }
+  .drawer.open { transform: none; }
+  @media (prefers-reduced-motion: reduce) { .drawer { transition: none; } .lstate.running i, .flow { animation: none !important; } }
+  .dtop { padding: 18px 20px 14px; display: grid; gap: 12px; border-bottom: 1px solid var(--rule); }
+  .dtop .r1 { display: flex; align-items: flex-start; gap: 10px; }
+  .dtop h3 { font: 600 19px/1.3 var(--sans); margin: 0; flex: 1; }
+  .dtop h3 .mono { font-weight: 500; color: var(--soft); margin-right: 8px; font-size: 14px; }
+  .dtop .meta { font: 12.5px/1.4 var(--sans); color: var(--muted); }
+  .dtrack { display: grid; gap: 8px; }
+  .dtrack .st { font: 13px/1.35 var(--sans); }
+  .why { padding: 10px 12px; border-radius: 6px; font-size: 14px; background: var(--ask-tint); border-left: 3px solid var(--ask); }
+  .why.bad { background: var(--bad-tint); border-left-color: var(--bad); }
+  .dact { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .dact input { flex: 1 1 200px; }
+  .dbody { padding: 18px 20px 28px; overflow-y: auto; flex: 1; display: grid; gap: 22px; align-content: start; }
+  h4 { font: 500 10px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--soft); margin: 0 0 10px; }
+  .check { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  .check li { display: grid; grid-template-columns: 20px 1fr auto; gap: 8px; align-items: baseline; }
+  .check b { font: 600 13px/1.45 var(--mono); color: var(--idle); }
+  .check .tagx { font: 11px/1 var(--mono); color: var(--soft); }
+  .check li.ok b, .check li.ok .tagx { color: var(--ok); } .check li.bad b, .check li.bad .tagx { color: var(--bad); }
+  .nowbox { background: var(--card); border: 1px solid var(--rule); border-radius: 8px; padding: 12px 14px; }
+  .nowbox .feed .r { grid-template-columns: 58px 70px minmax(0, 1fr); }
+  .deps { display: grid; gap: 4px; }
+  .dep { display: grid; grid-template-columns: 12px 52px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 7px 8px; border-radius: 6px; cursor: pointer; background: none; border: 0; text-align: left; font-size: 13.5px; }
+  .dep:hover { background: var(--store); }
+  .dep .dot { width: 8px; height: 8px; border-radius: 50%; }
+  .dep .mono { font-size: 12px; color: var(--soft); }
+  .dep .rel { font: 11px/1 var(--mono); color: var(--soft); }
+  .codeline { display: flex; gap: 8px; align-items: center; font: 12px/1.4 var(--mono); background: var(--store); border-radius: 6px; padding: 7px 8px 7px 10px; }
   .codeline code { flex: 1; overflow-x: auto; white-space: nowrap; }
-  .timeline { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 1px solid var(--rule-solid); display: grid; gap: 12px; }
-  .timeline li { position: relative; font-size: 13px; }
-  .timeline li::before { content: ''; position: absolute; left: -18px; top: 6px; width: 7px; height: 7px; border-radius: 2px; background: var(--idle); }
-  .timeline li.t-fail::before { background: var(--bad); } .timeline li.t-hint::before, .timeline li.t-answer::before { background: var(--ask); }
-  .timeline li.t-ok::before { background: var(--ok); } .timeline li.t-retry::before { background: var(--hold); }
-  .timeline .what { font: 11px/1.3 var(--mono); color: var(--soft); display: block; margin-bottom: 2px; }
-  .timeline pre { font: 12px/1.45 var(--mono); white-space: pre-wrap; margin: 4px 0 0; color: var(--muted); }
-  .tokrow { display: grid; grid-template-columns: 80px minmax(0, 1fr) 64px; gap: 10px; align-items: center; font: 12px/1 var(--mono); margin-bottom: 10px; }
-  .tokbar { display: flex; height: 10px; gap: 1px; background: var(--rule); border-radius: 1px; overflow: hidden; }
-  .msg { padding: 10px 12px; border-radius: 6px; background: var(--store); margin-bottom: 10px; font-size: 14px; }
-  .msg .what { font: 11px/1.3 var(--mono); color: var(--soft); display: block; margin-bottom: 4px; }
+  .timeline { list-style: none; margin: 0; padding: 0 0 0 16px; border-left: 1px solid var(--rule-solid); display: grid; gap: 14px; }
+  .timeline li { position: relative; font-size: 13.5px; }
+  .timeline li::before { content: ''; position: absolute; left: -21px; top: 5px; width: 9px; height: 9px; border-radius: 50%; background: var(--paper); border: 2px solid var(--idle); }
+  .timeline li.t-fail::before { border-color: var(--bad); } .timeline li.t-hint::before, .timeline li.t-answer::before { border-color: var(--ask); }
+  .timeline li.t-ok::before { border-color: var(--ok); background: var(--ok); } .timeline li.t-retry::before { border-color: var(--hold); }
+  .timeline .what { font: 11.5px/1.3 var(--sans); color: var(--soft); display: block; margin-bottom: 3px; }
+  .timeline pre { font: 12px/1.5 var(--mono); white-space: pre-wrap; margin: 0; color: var(--muted); }
+  .msg { padding: 10px 12px; border-radius: 6px; background: var(--store); margin-bottom: 8px; font-size: 14px; }
+  .msg .what { font: 11.5px/1.3 var(--sans); color: var(--soft); display: block; margin-bottom: 4px; }
   .msg.q { background: var(--ask-tint); }
   .msg pre { font: inherit; white-space: pre-wrap; margin: 0; }
-
-  /* ---------- run activity ---------- */
-  .atabs { display: flex; gap: 2px; border-bottom: 1px solid var(--rule-solid); margin-bottom: 4px; }
-  .feed { font: 12px/1.45 var(--mono); max-height: 420px; overflow: auto; }
-  .feed .row { display: grid; grid-template-columns: 64px 104px 84px minmax(0, 1fr); gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--rule); align-items: baseline; }
-  .feed .d { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .feed .time, .feed .who { color: var(--soft); }
-  .feed .bad { color: var(--bad); } .feed .ok { color: var(--ok); }
-  @media (max-width: 489px) { .feed .row { grid-template-columns: 56px 70px minmax(0, 1fr); } .feed .who { display: none; } }
-  .empty { font: italic 400 16px/1.4 var(--serif); color: var(--soft); padding: 10px 0; }
-  .toast { position: fixed; right: 24px; bottom: 24px; max-width: min(400px, calc(100vw - 32px)); background: var(--card); border: 1px solid var(--ink); border-radius: 6px; padding: 12px 16px; font: 13px/1.45 var(--sans); z-index: 10; }
-  .toast.err { border-color: var(--bad); color: var(--bad); }
+  .tokrow { display: grid; grid-template-columns: 70px minmax(0, 1fr) 56px; gap: 10px; align-items: center; font: 12px/1 var(--mono); margin-bottom: 10px; }
+  .tokbar { display: flex; height: 10px; gap: 1px; background: var(--rule); border-radius: 2px; overflow: hidden; }
+  /* progress chart */
+  .pcard { background: var(--card); border: 1px solid var(--rule); border-radius: 10px; padding: 18px 20px 8px; }
+  .phead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px 20px; }
+  .phead .big { font: 400 40px/1 var(--serif); font-variant-numeric: tabular-nums; }
+  .phead .big small { font: 400 14px/1.2 var(--sans); color: var(--muted); margin-left: 8px; }
+  .phead .lg { display: flex; flex-wrap: wrap; gap: 12px; font: 12px/1 var(--sans); color: var(--muted); align-items: center; }
+  .phead .lg i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 5px; }
+  .chart { position: relative; margin-top: 6px; }
+  .chart svg.curve { position: absolute; left: 0; top: 0; overflow: visible; }
+  .chart .pt { cursor: pointer; }
+  .live { position: absolute; top: 4px; width: 300px; background: var(--card); border: 1px solid var(--rule-solid); border-radius: 10px; padding: 12px 14px; display: grid; gap: 8px; z-index: 2; transition: left .2s ease-out; }
+  .live.now { border-color: var(--accent); }
+  .live .lh { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+  .live .lt { font: 600 13.5px/1.3 var(--sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .live .lt .mono { font-weight: 500; color: var(--soft); margin-right: 6px; font-size: 12px; }
+  .live .ls { font: 12.5px/1.35 var(--sans); }
+  .live .stream { font: 11.5px/1.45 var(--mono); color: var(--muted); display: grid; gap: 2px; min-height: 52px; }
+  .live .stream div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .live .stream div:first-child { color: var(--ink); animation: arrive .5s ease-out; }
+  @keyframes arrive { from { opacity: 0; transform: translateY(-4px); } }
+  .live .nums { display: flex; gap: 12px; font: 11.5px/1 var(--mono); color: var(--soft); }
+  .live .nums b { color: var(--ink); font-weight: 500; }
+  .live .acts { display: flex; flex-wrap: wrap; gap: 6px; }
+  .pulse { display: inline-flex; align-items: center; gap: 6px; font: 500 11px/1 var(--mono); color: var(--accent); }
+  .pulse i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: blink 1s infinite; }
+  .trow .donext { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); display: none; }
+  .trow:hover .donext, .trow:focus-within .donext { display: inline-flex; }
+  .trow.dragging { opacity: .4; }
+  .trow.dropbefore { box-shadow: inset 0 3px 0 var(--accent); }
+  .trow[draggable="true"] .id { cursor: grab; }
+  @media (max-width: 639px) { .live { left: 0 !important; right: 0; width: auto; } }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: min(440px, calc(100vw - 32px)); background: var(--primary); color: var(--on-primary); border-radius: 8px; padding: 11px 16px; font: 13.5px/1.45 var(--sans); z-index: 20; }
+  .toast.err { background: var(--bad); color: #fff; }
+  .flow { animation: flow 1s linear infinite; }
+  @keyframes flow { to { stroke-dashoffset: -14; } }
   .err { color: var(--bad); font-family: var(--mono); }
-  @media (prefers-reduced-motion: reduce) { .flow, .live-dot { animation: none !important; } }
-  .live-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--rule-solid); display: inline-block; }
-  .live .live-dot { background: var(--ok); animation: blink 1.6s infinite; }
-  @keyframes blink { 50% { opacity: 0.3; } }
-  .statusrow { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 12px; font: 12px/1 var(--mono); color: var(--muted); }
-  .statusrow b { color: var(--ink); font-weight: 500; font-variant-numeric: tabular-nums; }
 </style>
 </head>
 <body>
-<div class="app">
-  <!-- ================= LEFT ================= -->
-  <aside class="left" aria-label="Run status and controls">
-    <div>
-      <p class="eyebrow">loop-kit <span class="aside" id="conn"><span class="live-dot"></span> <span id="connText">connecting</span></span></p>
-      <h1 id="run">loop-kit</h1>
-      <div class="statusrow"><span id="loopChip" class="chip c-idle">–</span><span>round <b id="round">–</b></span><span>up <b id="elapsed">–</b></span><b id="clock" style="margin-left:auto">–</b></div>
-    </div>
+<header class="top" id="top">
+  <div class="top-in">
+    <div class="brand"><span class="kit">loop-kit</span><h1 id="run">loop-kit</h1><span id="lstate" class="lstate"><i></i><span id="lstateText">–</span></span></div>
+    <div class="prdmini"><b id="prdPct">–</b><div class="meter"><span id="prdFill"></span></div><small id="prdCount" title="Acceptance points from tasks that are done, out of all planned acceptance points">–</small></div>
+    <div class="topctl"><span class="meta mono soft" style="font-size:12px" id="meta">–</span><div class="pair" id="controls"></div></div>
+  </div>
+  <div class="strip" id="strip"></div>
+</header>
 
-    <div class="controls" id="controls"></div>
-
-    <section class="block" style="border-top:0;padding-top:0">
-      <p class="eyebrow">prd progress <span class="aside" id="prdCount"></span></p>
-      <div class="big" id="prdBig">–</div>
-      <div class="prdbar" id="prdBar"></div>
-      <ul class="secs" id="prdSecs"></ul>
-      <div class="warn" id="prdWarn" hidden></div>
+<div class="layout">
+  <aside class="side" aria-label="PRD and run">
+    <section>
+      <p class="eyebrow">prd sections <span class="aside" id="secAside"></span></p>
+      <ul class="secs" id="secs"></ul>
     </section>
-
-    <section class="ask" id="ask" hidden aria-live="polite">
-      <p class="eyebrow" id="askEyebrow">waiting on you</p>
-      <div id="askList"></div>
-    </section>
-
-    <section class="block">
+    <section>
       <p class="eyebrow">claude plan <span class="aside" id="planAge"></span></p>
-      <div id="plan"></div>
+      <div class="stack" id="plan"></div>
     </section>
-
-    <section class="block">
+    <section>
       <p class="eyebrow">this run</p>
-      <div class="meterline"><span>tokens</span><b id="tokBig">–</b></div>
-      <div id="tokCap"></div>
-      <div class="meterline" style="margin-top:10px"><span>spend</span><b id="spendBig">–</b></div>
-      <div class="meter" id="meter"><span></span></div>
-      <div class="meterline"><span id="spendLeft">–</span><span id="perTask">–</span></div>
-      <details><summary>token breakdown</summary><dl class="kv" id="tokKv"></dl></details>
+      <div class="stack">
+        <div class="stat"><span class="lbl">Tokens</span><span class="val" id="tokVal">–</span><div id="tokCap" style="grid-column:1/-1;display:grid;gap:6px"></div></div>
+        <div class="stat"><span class="lbl">Spend</span><span class="val" id="spendVal">–</span><div class="meter" id="spendMeter"><span></span></div><div class="note" id="spendNote"></div></div>
+      </div>
+      <details class="more"><summary>Token breakdown</summary><dl class="kv" id="tokKv"></dl></details>
     </section>
-
-    <form class="notebox block" id="noteForm"><input class="text" id="noteText" maxlength="2000" placeholder="Note for every worker…" aria-label="Note for every future worker"><button class="btn sm" type="submit">Add</button></form>
-    <div class="leftfoot" id="leftfoot">–</div>
+    <section>
+      <p class="eyebrow">note for every worker</p>
+      <form class="notebox" id="noteForm"><input class="text" id="noteText" maxlength="2000" placeholder="e.g. sandbox store only" aria-label="Note for every worker"><button class="btn sm" type="submit">Add</button></form>
+      <p class="soft" style="font-size:12px;margin:12px 0 0" id="foot"></p>
+    </section>
   </aside>
 
-  <!-- ================= RIGHT ================= -->
-  <main class="right">
-    <section aria-label="Every task's loop">
+  <main class="main">
+    <section class="pcard" aria-label="Progress">
+      <div class="phead"><div class="big" id="pBig">–</div><div class="lg"><span><i style="background:var(--ink)"></i>done</span><span><i style="background:var(--rule-solid)"></i>still to do</span><span>height = size of the task (acceptance points)</span><span class="soft">hover or click a point · drag rows below to reorder</span></div></div>
+      <div class="chart" id="chart"></div>
+    </section>
+
+    <section aria-label="Needs you">
+      <div class="sechead"><h2 id="needsTitle">Needs you</h2></div>
+      <div class="inbox" id="inbox"></div>
+    </section>
+
+    <section aria-label="Tasks">
       <div class="sechead">
-        <div><h2>Task loops</h2><p class="sub" id="taskSub"></p></div>
-        <div class="legend"><span class="chip c-done">passed</span><span class="chip c-now">now</span><span class="chip c-asking">asking</span><span class="chip c-blocked">failed</span><span class="chip c-paused">paused</span><span class="chip c-todo">waiting</span></div>
+        <div><h2>Tasks</h2><p class="soft" style="font-size:13px;margin:4px 0 0" id="special"></p></div>
+        <div class="filters" id="filters"></div>
       </div>
-      <div class="now"><span class="task" id="nowTask"></span><span class="callout" id="nowNote"></span></div>
-      <div class="figure" id="graph"></div>
-      <p class="sub" style="margin-top:8px">click a row · <span class="kbd">j</span> <span class="kbd">k</span> move · <span class="kbd">a</span> answer · <span class="kbd">h</span> hint · lines on the left are dependencies</p>
+      <div class="tlist" id="tlist">
+        <div class="thead"><span></span><span>Task</span><span class="stages"><span>Pick</span><span>Build</span><span>Verify</span><span>Review</span><span>Commit</span></span><span>Status</span><span class="num">Tries</span><span class="num">Tokens</span><span class="num">Cost</span></div>
+        <div id="rows"></div>
+        <svg class="rail" id="rail" aria-hidden="true"></svg>
+      </div>
+      <div class="tnote"><span>Click a task for details. Hover to see what it waits for. Drag a waiting task to change the order, or use Do next.</span><span class="keys"><button class="link" id="keysBtn" aria-expanded="false">Keyboard shortcuts</button><span class="keypop" id="keypop" hidden><kbd>j</kbd><span>next task</span><kbd>k</kbd><span>previous task</span><kbd>enter</kbd><span>open the task</span><kbd>a</kbd><span>answer the first question</span><kbd>esc</kbd><span>close the panel</span></span></span></div>
     </section>
 
-    <section class="card detail" id="detail" hidden aria-live="polite"></section>
-
-    <section aria-label="Run activity">
-      <div class="atabs" role="tablist">
-        <button class="tab" role="tab" data-atab="feed" aria-selected="true" id="at-feed">Live feed</button>
-        <button class="tab" role="tab" data-atab="checks" aria-selected="false" id="at-checks">Checks</button>
-        <button class="tab" role="tab" data-atab="notes" aria-selected="false" id="at-notes">Notifications</button>
+    <details class="activity" id="activity">
+      <summary id="actSum">Activity</summary>
+      <div class="inner">
+        <div class="tabs" role="tablist">
+          <button class="tab" data-atab="feed" aria-selected="true" id="at-feed">Live feed</button>
+          <button class="tab" data-atab="checks" aria-selected="false" id="at-checks">Checks</button>
+          <button class="tab" data-atab="notes" aria-selected="false" id="at-notes">Notifications</button>
+        </div>
+        <div class="feed" id="actBody"></div>
       </div>
-      <div class="feed" id="activity"></div>
-    </section>
+    </details>
   </main>
 </div>
+
+<div class="scrim" id="scrim" hidden></div>
+<aside class="drawer" id="drawer" aria-label="Task detail" aria-hidden="true"></aside>
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script>
@@ -279,21 +393,26 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const TOKEN = document.querySelector('meta[name="loop-token"]')?.content;
 const ACTIVE = ['running', 'waiting', 'pending', 'paused'];
-const STATUS = { done: 'done', doing: 'doing', 'needs-human': 'asking', blocked: 'blocked', todo: 'todo', skipped: 'skipped' };
-let state = null, skew = 0, selected = null, userPicked = false, atab = 'feed', dtab = 'overview';
+const STAGES = ['pick', 'implement', 'verify', 'review', 'commit'];
+let state = null, skew = 0, selected = null, open = false, hover = null, filter = 'all', section = null, atab = 'feed', dtab = 'overview';
 const drafts = {}, hints = {};
-let askKey = '';
+let inboxKey = '';
 
 const nowMs = () => Date.now() + skew;
 const hhmmss = (iso) => (iso ? new Date(iso).toLocaleTimeString([], { hour12: false }) : '');
 const hhmm = (iso) => (iso ? new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : '');
 const when = (iso) => (iso ? new Date(iso).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) : '–');
 const secs = (iso) => Math.max(0, Math.round((nowMs() - Date.parse(iso)) / 1000));
-const span = (s) => (s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}m ${s % 60}s` : `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`);
+const span = (s) => (s < 60 ? `${s}s` : s < 3600 ? `${Math.floor(s / 60)}m` : `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`);
 const money = (n) => `$${(n || 0).toFixed(2)}`;
 const fmt = (n) => (!n ? '0' : n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(n >= 1e4 ? 0 : 1) + 'k' : String(n));
-const clip = (s, n) => (String(s).length > n ? String(s).slice(0, n - 1) + '…' : String(s));
-const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const ICON = {
+  pause: '<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect x="1" y="1" width="3" height="8" rx=".6" fill="currentColor"/><rect x="6" y="1" width="3" height="8" rx=".6" fill="currentColor"/></svg>',
+  stop: '<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect x="1.5" y="1.5" width="7" height="7" rx="1.2" fill="currentColor"/></svg>',
+  play: '<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.2 1.2v7.6L8.6 5z" fill="currentColor"/></svg>',
+  close: '<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8" stroke="currentColor" stroke-width="1.5"/></svg>',
+};
 
 /* ---------- actions ---------- */
 async function act(action, payload = {}, btn) {
@@ -303,36 +422,13 @@ async function act(action, payload = {}, btn) {
     const r = await fetch('/api/action', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Loop-Token': TOKEN }, body: JSON.stringify({ action, ...payload }) });
     const body = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(body.error || `failed (${r.status})`);
-    toast(body.message || 'Done');
-    return true;
+    toast(body.message || 'Done'); return true;
   } catch (e) { toast(e.message, true); return false; } finally { if (btn) btn.disabled = false; }
 }
 let toastTimer;
-function toast(msg, err) {
-  const t = $('toast'); t.textContent = msg; t.className = `toast${err ? ' err' : ''}`; t.hidden = false;
-  clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 4500);
-}
+function toast(msg, err) { const t = $('toast'); t.textContent = msg; t.className = `toast${err ? ' err' : ''}`; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => (t.hidden = true), 4000); }
 
-/* ---------- task loops matrix ---------- */
-const STAGES = [['pick', 'PICK'], ['implement', 'IMPLEMENT'], ['verify', 'VERIFY'], ['review', 'REVIEW'], ['commit', 'COMMIT']];
-const M = { rowH: 66, head: 36, lblW: 220, lblH: 52, cellW: 92, cellH: 36, cellGap: 24, lead: 28, lane: 11 };
-const KIND = { // stroke, fill, text (CSS vars), dash
-  done: ['--ok', '--ok-tint', '--ok', ''], now: ['--accent', '--accent-tint', '--accent', ''], ask: ['--ask', '--ask-tint', '--ask', ''],
-  fail: ['--bad', '--bad-tint', '--bad', '4,3'], warn: ['--bad', '--paper', '--bad', '4,3'], idle: ['--rule-solid', '--paper', '--idle', ''],
-  skip: ['--rule', '--paper', '--idle', ''], paused: ['--hold', '--hold-tint', '--hold', '4,3'],
-};
-const MARKERS = () => `<defs>${['ok', 'accent', 'bad', 'rule-solid', 'ask', 'hold'].map((k) => `<marker id="m-${k}" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="var(--${k})"/></marker>`).join('')}</defs>`;
-
-function elbow(pts) {
-  let d = `M${pts[0][0]},${pts[0][1]}`;
-  for (let i = 1; i < pts.length - 1; i++) {
-    const [px, py] = pts[i - 1], [x, y] = pts[i], [nx, ny] = pts[i + 1];
-    const r = Math.min(8, Math.abs(x - px + y - py) / 2, Math.abs(nx - x + ny - y) / 2);
-    d += ` L${x - Math.sign(x - px) * r},${y - Math.sign(y - py) * r} Q${x},${y} ${x + Math.sign(nx - x) * r},${y + Math.sign(ny - y) * r}`;
-  }
-  const [lx, ly] = pts[pts.length - 1];
-  return d + ` L${lx},${ly}`;
-}
+/* ---------- model ---------- */
 function topoOrder(tasks) {
   const byId = new Map(tasks.map((t) => [t.id, t])), level = new Map();
   const lv = (t, seen = new Set()) => {
@@ -345,348 +441,485 @@ function topoOrder(tasks) {
   };
   return tasks.map((t, i) => ({ t, i, l: lv(t) })).sort((a, b) => a.l - b.l || a.i - b.i).map((x) => x.t);
 }
-function rowKind(t, s) {
-  const live = s.loop.alive && s.loop.state === 'running' && s.loop.task === t.id;
-  if (live) return 'now';
+const isLive = (t, s) => s.loop.alive && s.loop.state === 'running' && s.loop.task === t.id;
+function kindOf(t, s) {
+  if (isLive(t, s)) return 'now';
   if (t.paused && !['done', 'skipped'].includes(t.status)) return 'paused';
-  return { done: 'done', doing: 'now', 'needs-human': 'asking', blocked: 'blocked', todo: 'todo', skipped: 'skipped' }[t.status];
+  return { done: 'done', doing: 'todo', 'needs-human': 'asking', blocked: 'blocked', todo: 'todo', skipped: 'skipped' }[t.status];
 }
+const KCOL = { done: 'ok', now: 'accent', asking: 'ask', blocked: 'bad', paused: 'hold', todo: 'idle', skipped: 'idle' };
+const KLABEL = { done: 'done', now: 'now', asking: 'asking you', blocked: 'blocked', paused: 'paused', todo: 'waiting', skipped: 'skipped' };
+const unmet = (t, s) => { const byId = new Map(s.tasks.map((x) => [x.id, x])); return (t.depends_on || []).filter((d) => !['done', 'skipped'].includes(byId.get(d)?.status)); };
 function stagesOf(t, s) {
-  const L = s.loop, live = L.alive && L.state === 'running' && L.task === t.id;
-  const idx = (k) => STAGES.findIndex(([x]) => x === k);
-  const out = Object.fromEntries(STAGES.map(([k]) => [k, { k: 'idle', text: '' }]));
-  const upTo = (k) => STAGES.slice(0, idx(k)).forEach(([x]) => (out[x] = { k: 'done', text: '✓' }));
-  if (t.status === 'done') { STAGES.forEach(([k]) => (out[k] = { k: 'done', text: '✓' })); out.commit.text = t.commit || '✓'; return out; }
-  if (t.status === 'skipped') { STAGES.forEach(([k]) => (out[k] = { k: 'skip', text: '–' })); return out; }
-  if (live) {
-    const cur = L.stage || 'pick'; upTo(cur);
-    out[cur] = { k: 'now', text: { implement: `try ${t.attempts}`, verify: 'checks', review: 'reading', commit: 'committing' }[cur] || 'picked' };
-    return out;
+  const out = Object.fromEntries(STAGES.map((k) => [k, 'idle']));
+  const upTo = (k) => STAGES.slice(0, STAGES.indexOf(k)).forEach((x) => (out[x] = 'done'));
+  if (t.status === 'done') { STAGES.forEach((k) => (out[k] = 'done')); return { out, label: t.commit ? `Committed ${t.commit}` : 'Done' }; }
+  if (t.status === 'skipped') { STAGES.forEach((k) => (out[k] = 'skip')); return { out, label: 'Skipped' }; }
+  if (isLive(t, s)) {
+    const cur = s.loop.stage || 'pick'; upTo(cur); out[cur] = 'now';
+    return { out, label: { pick: 'Picking it up', implement: `Building · try ${t.attempts}`, verify: 'Running the checks', review: 'Reviewer is reading the diff', commit: 'Committing' }[cur] };
   }
-  if (t.status === 'needs-human') { out.pick = { k: 'done', text: '✓' }; out.implement = { k: 'ask', text: '? asking' }; return out; }
-  if (t.status === 'blocked') { const f = t.failedAt || 'verify'; upTo(f); out[f] = { k: 'fail', text: `✕ ${t.attempts}x` }; return out; }
-  if (t.paused) { out.pick = { k: 'paused', text: 'paused' }; return out; }
-  if (t.attempts && t.failedAt) { out[t.failedAt] = { k: 'warn', text: `✕ try ${t.attempts}` }; out.pick = { k: 'idle', text: 'retry next' }; return out; }
-  const byId = new Map(s.tasks.map((x) => [x.id, x]));
-  const waiting = (t.depends_on || []).filter((d) => !['done', 'skipped'].includes(byId.get(d)?.status));
-  out.pick.text = waiting.length ? `after ${waiting[0]}${waiting.length > 1 ? ' +' + (waiting.length - 1) : ''}` : 'next';
-  return out;
+  if (t.status === 'needs-human') { out.pick = 'done'; out.implement = 'ask'; return { out, label: 'Asked you a question' }; }
+  if (t.status === 'blocked') { const f = t.failedAt || 'verify'; upTo(f); out[f] = 'fail'; return { out, label: `Blocked at ${f === 'implement' ? 'build' : f} after ${plural(t.attempts, 'try').replace('trys', 'tries')}` }; }
+  if (t.paused) return { out, label: 'Paused by you' };
+  if (t.attempts && t.failedAt) { out[t.failedAt] = 'warn'; return { out, label: `${t.failedAt === 'implement' ? 'Build' : t.failedAt[0].toUpperCase() + t.failedAt.slice(1)} failed · will retry` }; }
+  const w = unmet(t, s);
+  return { out, label: w.length ? `Waits for ${w.join(', ')}` : 'Next up' };
 }
-const v = (name) => `var(${name})`;
-function matrix(s) {
-  const rows = topoOrder(s.tasks);
-  const rowOf = new Map(rows.map((t, i) => [t.id, i]));
-  const curId = s.loop.alive && s.loop.state === 'running' ? s.loop.task : null;
-  const edges = [];
-  rows.forEach((t) => (t.depends_on || []).forEach((d) => rowOf.has(d) && edges.push({ from: d, to: t.id, a: rowOf.get(d), b: rowOf.get(t.id) })));
-  edges.sort((x, y) => (x.b - x.a) - (y.b - y.a) || x.a - y.a);
-  const laneEnds = [];
-  edges.forEach((e) => { let k = laneEnds.findIndex((end) => end < e.a); if (k === -1) { k = laneEnds.length; laneEnds.push(-1); } laneEnds[k] = e.b; e.lane = k; });
-  const gutter = 20 + Math.max(1, laneEnds.length) * M.lane;
-  const x0 = gutter + M.lblW + M.lead;
-  const width = x0 + STAGES.length * M.cellW + (STAGES.length - 1) * M.cellGap + 16;
-  const height = M.head + rows.length * M.rowH + 8;
-  const rowY = (i) => M.head + i * M.rowH;
-  const ends = new Map();
-  edges.forEach((e) => { (ends.get(e.from) || ends.set(e.from, []).get(e.from)).push(e); (ends.get(e.to) || ends.set(e.to, []).get(e.to)).push(e); });
-  const portY = (id, e) => { const l = ends.get(id); return rowY(rowOf.get(id)) + 8 + Math.round((M.lblH * (l.indexOf(e) + 1)) / (l.length + 1)); };
-  let svg = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="m-title" xmlns="http://www.w3.org/2000/svg"><title id="m-title">Each task's loop and its dependencies</title>${MARKERS()}`;
-  svg += `<text x="${gutter}" y="20" fill="var(--soft)" font-size="9" font-family="var(--mono)" letter-spacing="0.14em">TASK</text>`;
-  STAGES.forEach(([, n], j) => (svg += `<text x="${x0 + j * (M.cellW + M.cellGap) + M.cellW / 2}" y="20" fill="var(--soft)" font-size="9" font-family="var(--mono)" text-anchor="middle" letter-spacing="0.14em">${n}</text>`));
-  svg += `<line x1="0" y1="${M.head - 6}" x2="${width}" y2="${M.head - 6}" stroke="var(--rule-solid)"/>`;
-  if (rowOf.has(selected)) svg += `<rect x="0" y="${rowY(rowOf.get(selected)) + 2}" width="${width}" height="${M.rowH - 4}" fill="var(--store)"/>`;
-  edges.forEach((e) => {
-    const laneX = gutter - 14 - e.lane * M.lane, y1 = portY(e.from, e), y2 = portY(e.to, e);
-    const dep = s.tasks.find((t) => t.id === e.from);
-    const live = e.to === curId, solid = ['done', 'skipped'].includes(dep.status);
-    const col = live ? 'accent' : solid ? 'ok' : 'rule-solid';
-    svg += `<path d="${elbow([[gutter, y1], [laneX, y1], [laneX, y2], [gutter - 2, y2]])}" fill="none" stroke="var(--${col})" stroke-width="${live ? 1.4 : 1}" ${live ? 'stroke-dasharray="6,3" class="flow"' : solid ? '' : 'stroke-dasharray="3,3"'} marker-end="url(#m-${col})"/>`;
+// 5 stages on a 64px grid, matching the column labels above
+function trackSvg(st) {
+  const G = 64, r = 7, W = G * 5, cy = 11;
+  const cx = (i) => G / 2 + i * G;
+  let g = '';
+  for (let i = 1; i < 5; i++) {
+    const a = st[STAGES[i - 1]], b = st[STAGES[i]];
+    const lit = a === 'done' && !['idle', 'skip'].includes(b);
+    const col = b === 'now' ? 'accent' : !lit ? 'rule-solid' : b === 'fail' || b === 'warn' ? 'bad' : b === 'ask' ? 'ask' : 'ok';
+    g += `<line x1="${cx(i - 1) + r + 3}" y1="${cy}" x2="${cx(i) - r - 3}" y2="${cy}" stroke="var(--${col})" stroke-width="2" stroke-linecap="round" ${b === 'now' ? 'stroke-dasharray="4,4" class="flow"' : ''}/>`;
+  }
+  STAGES.forEach((k, i) => {
+    const x = cx(i), v = st[k];
+    if (v === 'done') g += `<circle cx="${x}" cy="${cy}" r="${r}" fill="var(--ok)"/><path d="M${x - 3.2},${cy} l2.2,2.2 l4.2,-4.4" stroke="var(--card)" stroke-width="1.7" fill="none" stroke-linecap="round"/>`;
+    else if (v === 'now') g += `<circle cx="${x}" cy="${cy}" r="${r + 4}" fill="var(--accent-tint)"/><circle cx="${x}" cy="${cy}" r="${r}" fill="var(--accent)"/><circle cx="${x}" cy="${cy}" r="2.5" fill="var(--card)"/>`;
+    else if (v === 'ask') g += `<circle cx="${x}" cy="${cy}" r="${r}" fill="var(--ask)"/><text x="${x}" y="${cy + 3.5}" font-size="10" font-weight="700" text-anchor="middle" fill="var(--card)" font-family="var(--sans)">?</text>`;
+    else if (v === 'fail' || v === 'warn') g += `<circle cx="${x}" cy="${cy}" r="${r}" fill="${v === 'fail' ? 'var(--bad)' : 'var(--card)'}" stroke="var(--bad)" stroke-width="1.6"/><path d="M${x - 2.6},${cy - 2.6} l5.2,5.2 M${x + 2.6},${cy - 2.6} l-5.2,5.2" stroke="${v === 'fail' ? 'var(--card)' : 'var(--bad)'}" stroke-width="1.6" stroke-linecap="round"/>`;
+    else g += `<circle cx="${x}" cy="${cy}" r="${r - 1.5}" fill="var(--card)" stroke="var(--${v === 'skip' ? 'rule' : 'rule-solid'})" stroke-width="1.6"/>`;
   });
-  rows.forEach((t, i) => {
-    const y = rowY(i), ly = y + 8, rk = rowKind(t, s), st = stagesOf(t, s);
-    const col = { now: '--accent', done: '--ok', asking: '--ask', blocked: '--bad', paused: '--hold', todo: '--rule-solid', skipped: '--rule' }[rk];
-    const txt = { now: '--accent', done: '--ok', asking: '--ask', blocked: '--bad', paused: '--hold', todo: '--idle', skipped: '--idle' }[rk];
-    const tag = rk === 'now' ? 'NOW' : rk.toUpperCase();
-    const tw = tag.length * 7 + 12;
-    const sub = `${t.repo}${t.tokens?.total ? ` · ${fmt(t.tokens.total)} tok` : ''}${t.spentUsd ? ` · ${money(t.spentUsd)}` : ''}`;
-    const sel = t.id === selected;
-    svg += `<g class="grow" data-task="${esc(t.id)}" tabindex="0" role="button" aria-label="${esc(t.id)} ${esc(t.title)}, ${rk}">
-      <rect x="0" y="${y}" width="${width}" height="${M.rowH}" fill="transparent"/>
-      <rect x="${gutter}" y="${ly}" width="${M.lblW}" height="${M.lblH}" rx="6" fill="var(--paper)"/>
-      <rect x="${gutter}" y="${ly}" width="${M.lblW}" height="${M.lblH}" rx="6" fill="${rk === 'now' ? v('--accent-tint') : v('--card')}" stroke="${sel ? v('--link') : v(col)}" stroke-width="${sel || rk === 'now' ? 1.6 : 1}" ${['blocked', 'paused'].includes(rk) ? 'stroke-dasharray="4,3"' : ''}/>
-      <rect x="${gutter}" y="${ly + 6}" width="3" height="${M.lblH - 12}" rx="1" fill="${v(col)}"/>
-      <rect x="${gutter + 10}" y="${ly + 7}" width="${tw}" height="12" rx="2" fill="none" stroke="${v(col)}" stroke-width="0.8"/>
-      <text x="${gutter + 10 + tw / 2}" y="${ly + 16}" fill="${v(txt)}" font-size="8" font-family="var(--mono)" text-anchor="middle" letter-spacing="0.08em">${tag}</text>
-      <text x="${gutter + M.lblW - 10}" y="${ly + 16}" fill="var(--soft)" font-size="10" font-family="var(--mono)" text-anchor="end">${esc(t.id)}</text>
-      <text x="${gutter + 12}" y="${ly + 33}" fill="${rk === 'todo' || rk === 'skipped' ? 'var(--muted)' : 'var(--ink)'}" font-size="13" font-weight="600" font-family="var(--sans)" ${t.status === 'skipped' ? 'text-decoration="line-through"' : ''}>${esc(clip(t.title, 26))}<title>${esc(t.title)}</title></text>
-      <text x="${gutter + 12}" y="${ly + 46}" fill="var(--muted)" font-size="9.5" font-family="var(--mono)">${esc(sub)}</text>`;
-    const cy = y + (M.rowH - M.cellH) / 2, mid = cy + M.cellH / 2;
-    const firstK = st.pick.k, leadCol = firstK === 'now' ? 'accent' : ['idle', 'skip'].includes(firstK) ? 'rule-solid' : firstK === 'paused' ? 'hold' : 'ok';
-    svg += `<line x1="${gutter + M.lblW}" y1="${mid}" x2="${x0 - 2}" y2="${mid}" stroke="var(--${leadCol})" ${leadCol === 'rule-solid' ? 'stroke-dasharray="3,3"' : ''} marker-end="url(#m-${leadCol})"/>`;
-    STAGES.forEach(([k], j) => {
-      const cx = x0 + j * (M.cellW + M.cellGap), c = st[k], [sk, fl, tx, dash] = KIND[c.k];
-      if (j > 0) {
-        const prev = st[STAGES[j - 1][0]].k, hot = c.k === 'now';
-        const ac = hot ? 'accent' : prev === 'done' && c.k !== 'idle' ? (c.k === 'fail' || c.k === 'warn' ? 'bad' : c.k === 'ask' ? 'ask' : 'ok') : 'rule-solid';
-        svg += `<line x1="${cx - M.cellGap}" y1="${mid}" x2="${cx - 2}" y2="${mid}" stroke="var(--${ac})" stroke-width="${hot ? 1.4 : 1}" ${hot ? 'stroke-dasharray="6,3" class="flow"' : ac === 'rule-solid' ? 'stroke-dasharray="3,3"' : ''} marker-end="url(#m-${ac})"/>`;
-      }
-      svg += `<rect x="${cx}" y="${cy}" width="${M.cellW}" height="${M.cellH}" rx="6" fill="var(--paper)"/>
-        <rect x="${cx}" y="${cy}" width="${M.cellW}" height="${M.cellH}" rx="6" fill="${v(fl)}" stroke="${v(sk)}" stroke-width="${c.k === 'now' ? 1.4 : 1}" ${dash ? `stroke-dasharray="${dash}"` : ''}/>
-        <text x="${cx + M.cellW / 2}" y="${mid + 4}" fill="${v(tx)}" font-size="${c.k === 'done' && c.text === '✓' ? 14 : 10.5}" font-weight="${c.k === 'done' ? 600 : 400}" font-family="var(--mono)" text-anchor="middle">${esc(clip(c.text, 11))}</text>`;
-    });
-    svg += '</g>';
-  });
-  return svg + '</svg>';
+  return `<svg width="${W}" height="22" viewBox="0 0 ${W} 22" role="img" aria-label="${STAGES.map((k) => `${k} ${st[k]}`).join(', ')}">${g}</svg>`;
+}
+// status mark: a shape per status, so it reads without colour
+function markSvg(kind, x, y) {
+  const c = `var(--${KCOL[kind]})`;
+  if (kind === 'done') return `<circle cx="${x}" cy="${y}" r="6" fill="${c}"/><path d="M${x - 2.8},${y} l1.9,1.9 l3.7,-3.8" stroke="var(--card)" stroke-width="1.5" fill="none" stroke-linecap="round"/>`;
+  if (kind === 'now') return `<circle cx="${x}" cy="${y}" r="9" fill="var(--accent-tint)"/><circle cx="${x}" cy="${y}" r="5.5" fill="none" stroke="${c}" stroke-width="2.4"/>`;
+  if (kind === 'asking') return `<circle cx="${x}" cy="${y}" r="6" fill="${c}"/><text x="${x}" y="${y + 3.4}" font-size="9" font-weight="700" text-anchor="middle" fill="var(--card)" font-family="var(--sans)">?</text>`;
+  if (kind === 'blocked') return `<circle cx="${x}" cy="${y}" r="6" fill="${c}"/><path d="M${x - 2.3},${y - 2.3} l4.6,4.6 M${x + 2.3},${y - 2.3} l-4.6,4.6" stroke="var(--card)" stroke-width="1.5" stroke-linecap="round"/>`;
+  if (kind === 'paused') return `<circle cx="${x}" cy="${y}" r="6" fill="${c}"/><path d="M${x - 1.8},${y - 2.6} v5.2 M${x + 1.8},${y - 2.6} v5.2" stroke="var(--card)" stroke-width="1.5" stroke-linecap="round"/>`;
+  return `<circle cx="${x}" cy="${y}" r="5" fill="var(--card)" stroke="var(--idle)" stroke-width="1.5"/>`;
 }
 
-/* ---------- left panel ---------- */
-const ICON = {
-  pause: '<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect x="1" y="1" width="3" height="8" rx="0.5" fill="currentColor"/><rect x="6" y="1" width="3" height="8" rx="0.5" fill="currentColor"/></svg>',
-  stop: '<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><rect x="1.5" y="1.5" width="7" height="7" rx="1" fill="currentColor"/></svg>',
-  play: '<svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true"><path d="M2 1.2v7.6L8.6 5z" fill="currentColor"/></svg>',
-};
-function controls(s) {
-  const L = s.loop, alive = L.alive && ACTIVE.includes(L.state), b = [];
-  if (!alive) b.push(`<button class="btn big solid" data-act="start">${ICON.play}${L.state === 'finished' ? 'Start again' : 'Start loop'}</button>`);
-  else if (L.state === 'pending') b.push('<button class="btn big solid" data-act="approve">Start now</button>', '<button class="btn big" data-act="stop" data-confirm="1">Cancel plan</button>');
-  else {
-    b.push(s.paused || L.state === 'paused' ? `<button class="btn big solid" data-act="resume">${ICON.play}Resume</button>` : `<button class="btn big" data-act="pause">${ICON.pause}Pause</button>`);
-    b.push(`<button class="btn big" data-act="stop" data-confirm="1">${ICON.stop}Stop</button>`);
+// The order the loop will actually work in: done, the running task, the queue as pickNext
+// would take it, then whatever is stuck (asking, blocked, paused).
+function queueOrder(s) {
+  const st = new Map(s.tasks.map((t) => [t.id, t.status]));
+  const FIN = new Set(['done', 'skipped']);
+  const done = s.tasks.filter((t) => FIN.has(t.status)).sort((a, b) => (a.finishedAt || '').localeCompare(b.finishedAt || ''));
+  const live = s.tasks.find((t) => isLive(t, s));
+  const out = [...done];
+  if (live) { out.push(live); st.set(live.id, 'done'); }
+  for (;;) {
+    const n = s.tasks.find((t) => t.status === 'todo' && !t.paused && st.get(t.id) === 'todo' && !out.includes(t) && (t.depends_on || []).every((d) => FIN.has(st.get(d)) || st.get(d) === 'done'));
+    if (!n) break;
+    out.push(n); st.set(n.id, 'done');
   }
-  return b.join('');
+  return out.concat(s.tasks.filter((t) => !out.includes(t)));
 }
-function renderPrd(s) {
+
+/* ---------- progress chart ---------- */
+let pinned = null, peek = null, cardH = 170;
+function smoothPath(pts) {
+  if (pts.length < 2) return pts.length ? `M${pts[0][0]},${pts[0][1]}` : '';
+  let d = `M${pts[0][0]},${pts[0][1]}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const p0 = pts[i - 1] || pts[i], p1 = pts[i], p2 = pts[i + 1], p3 = pts[i + 2] || p2;
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6], c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += ` C${c1[0].toFixed(1)},${c1[1].toFixed(1)} ${c2[0].toFixed(1)},${c2[1].toFixed(1)} ${p2[0]},${p2[1]}`;
+  }
+  return d;
+}
+function renderChart(s) {
+  const box = $('chart'), W = box.clientWidth, H = cardH + 24 + 150;
+  box.style.height = H + 'px';
+  const order = queueOrder(s), n = order.length;
+  const c = s.counts;
+  $('pBig').innerHTML = `${c.done}<span class="soft"> / ${c.total}</span><small>tasks done · ${s.prd.pct}% of the PRD</small>`;
+  if (!n) { box.innerHTML = '<div class="empty">No tasks yet.</div>'; return; }
+  const top = cardH + 40, bottom = H - 34, padX = 28;
+  const sizes = order.map((t) => Math.max(1, (t.acceptance || []).length));
+  const maxS = Math.max(...sizes), minS = Math.min(...sizes);
+  const x = (i) => (n === 1 ? W / 2 : padX + (i * (W - padX * 2)) / (n - 1));
+  const y = (v) => (maxS === minS ? (top + bottom) / 2 : bottom - ((v - minS) / (maxS - minS)) * (bottom - top));
+  const pts = order.map((t, i) => [Math.round(x(i)), Math.round(y(sizes[i]))]);
+  const doneN = order.filter((t) => ['done', 'skipped'].includes(t.status)).length;
+  const liveI = order.findIndex((t) => isLive(t, s));
+  const lastLit = liveI >= 0 ? liveI : doneN - 1;
+  const base = Math.round((top + bottom) / 2);
+  const focusId = peek || pinned || order[liveI]?.id || order.find((t) => ['needs-human', 'blocked'].includes(t.status))?.id || order[Math.max(0, doneN - 1)]?.id;
+  const fi = order.findIndex((t) => t.id === focusId);
+  let svg = `<svg class="curve" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">
+    <line x1="${padX}" y1="${base}" x2="${W - padX}" y2="${base}" stroke="var(--rule-solid)" stroke-width="1.5" stroke-dasharray="1.5,9" stroke-linecap="round"/>
+    <path d="${smoothPath(pts)}" fill="none" stroke="var(--rule-solid)" stroke-width="3" stroke-linecap="round"/>`;
+  if (lastLit >= 0) svg += `<path d="${smoothPath(pts.slice(0, lastLit + 1))}" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/>`;
+  if (fi >= 0) {
+    const [px, py] = pts[fi], cardBottom = cardH + 4;
+    svg += `<line x1="${px}" y1="${py - 12}" x2="${px}" y2="${cardBottom + 8}" stroke="var(--${isLive(order[fi], s) ? 'accent' : 'soft'})" stroke-width="1.5" stroke-dasharray="4,4" class="flow"/>
+      <path d="M${px - 5},${cardBottom + 13} L${px},${cardBottom + 6} L${px + 5},${cardBottom + 13}" fill="none" stroke="var(--${isLive(order[fi], s) ? 'accent' : 'soft'})" stroke-width="1.5"/>`;
+  }
+  order.forEach((t, i) => {
+    const [px, py] = pts[i], kd = kindOf(t, s), on = t.id === focusId;
+    svg += `<g class="pt" data-pt="${esc(t.id)}" tabindex="0" role="button" aria-label="${esc(t.id)} ${esc(t.title)}, ${KLABEL[kd]}"><circle cx="${px}" cy="${py}" r="16" fill="transparent"/>${on ? `<rect x="${px - 16}" y="${py - 16}" width="32" height="32" rx="8" fill="var(--store)"/>` : ''}${markSvg(kd, px, py)}</g>`;
+    if (on || n <= 12) svg += `<text x="${px}" y="${H - 10}" text-anchor="middle" font-size="10.5" font-family="var(--mono)" fill="var(--${on ? 'ink' : 'soft'})">${esc(t.id)}</text>`;
+  });
+  svg += '</svg>';
+  const ft = order[fi];
+  let card = '';
+  if (ft) {
+    const kd = kindOf(ft, s), st = stagesOf(ft, s), live = isLive(ft, s);
+    const ev = s.events.filter((e) => e.task === ft.id).slice(-3).reverse();
+    const acts = [];
+    if (live) acts.push(`<button class="btn sm danger" data-act="preempt" data-id="${esc(ft.id)}" data-pause="1" data-confirm="1">${ICON.stop}Stop now</button>`);
+    if (['todo', 'blocked'].includes(ft.status) || ft.paused) acts.push(`<button class="btn sm primary" data-act="prioritize" data-id="${esc(ft.id)}">Do next</button>`);
+    if (ft.status === 'needs-human') acts.push(`<button class="btn sm primary" data-goto="${esc(ft.id)}">Answer</button>`);
+    acts.push(`<button class="btn sm" data-open="${esc(ft.id)}">Open</button>`);
+    const cw = 300, left = Math.max(0, Math.min(W - cw, pts[fi][0] - cw / 2));
+    card = `<div class="live ${live ? 'now' : ''}" style="left:${left}px" aria-live="polite">
+      <div class="lh"><span class="lt"><span class="mono">${esc(ft.id)}</span>${esc(ft.title)}</span>${live ? '<span class="pulse"><i></i>live</span>' : `<span class="chip c-${kd}">${KLABEL[kd]}</span>`}</div>
+      <div class="ls" style="color:var(--${kd === 'todo' ? 'soft' : KCOL[kd]})">${esc(st.label)}</div>
+      <div class="stream">${ev.length ? ev.map((e) => `<div>${hhmmss(e.at)} ${esc(e.role || '')} ${esc(e.tool || e.event)} ${esc(e.detail)}</div>`).join('') : `<div class="soft">${live ? 'Waiting for the first tool call…' : ft.status === 'done' ? `Committed ${esc(ft.commit || '')}` : 'No activity yet.'}</div>`}</div>
+      <div class="nums"><span>tries <b>${ft.attempts || 0}</b></span><span>tokens <b>${fmt(ft.tokens?.total)}</b></span><span>cost <b>${money(ft.spentUsd)}</b></span></div>
+      <div class="acts">${acts.join('')}</div></div>`;
+  }
+  if (box.contains(document.activeElement) && document.activeElement.tagName === 'BUTTON') { const sig = svg + card; if (box.dataset.sig === sig) return; }
+  box.innerHTML = svg + card;
+  box.dataset.sig = svg + card;
+  const h = box.querySelector('.live')?.offsetHeight;
+  if (h && Math.abs(h - cardH) > 4) { cardH = h; renderChart(s); } // keep the curve clear of the card
+}
+
+/* ---------- header & side ---------- */
+function controls(s) {
+  const L = s.loop, alive = L.alive && ACTIVE.includes(L.state);
+  if (!alive) return `<button class="btn primary" data-act="start">${ICON.play}${L.state === 'finished' ? 'Start again' : 'Start loop'}</button>`;
+  if (L.state === 'pending') return `<button class="btn primary" data-act="approve">${ICON.play}Start now</button><button class="btn danger" data-act="stop" data-confirm="1">Cancel plan</button>`;
+  return (s.paused || L.state === 'paused' ? `<button class="btn primary" data-act="resume">${ICON.play}Resume</button>` : `<button class="btn" data-act="pause">${ICON.pause}Pause</button>`) + `<span style="width:8px"></span><button class="btn danger" data-act="stop" data-confirm="1">${ICON.stop}Stop</button>`;
+}
+function renderTop(s) {
+  const L = s.loop, dead = !L.alive && ACTIVE.includes(L.state), c = s.counts;
+  $('run').textContent = s.run;
+  document.title = `${s.prd.pct}% · ${s.run}`;
+  const ls = dead ? 'died' : s.paused && L.state === 'running' ? 'paused' : L.alive ? L.state : 'stopped';
+  $('lstate').className = `lstate ${ls}`;
+  $('lstateText').textContent = { running: 'Running', waiting: 'Waiting for you', pending: 'Plan on hold', paused: s.paused && L.state === 'running' ? 'Pausing' : 'Paused', died: 'Loop died', finished: 'Finished', stopped: L.state === 'finished' ? 'Finished' : 'Not running' }[ls] || ls;
+  $('prdPct').textContent = `${s.prd.pct}%`;
+  $('prdFill').style.width = `${s.prd.pct}%`;
+  $('prdCount').textContent = `of the PRD · ${s.prd.acceptanceDone}/${s.prd.acceptanceTotal} acceptance points · ${c.done} of ${c.total} tasks`;
+  $('meta').textContent = L.startedAt && L.alive ? `round ${L.round ?? 0} · ${span(secs(L.startedAt))}` : '';
+  const ctl = controls(s);
+  if ($('controls').dataset.sig !== ctl) { $('controls').innerHTML = ctl; $('controls').dataset.sig = ctl; }
+  const U = s.usage, T = s.tokens || {};
+  const pc = (w) => (w ? `<b class="${w.pct >= 80 ? 'hot' : ''}">${Math.round(w.pct)}%</b>` : '–');
+  $('strip').innerHTML = `<span>plan 5h ${pc(U?.fiveHour)}</span><span>week ${pc(U?.sevenDay)}</span><span>spend <b>${money(s.spentUsd)}</b> / $${s.budget.perRunUsd}</span><span>tokens <b>${fmt(T.total)}</b>${s.budget.tokens ? ` / ${fmt(s.budget.tokens)}` : ''}</span>`;
+}
+function renderSide(s) {
   const P = s.prd;
-  $('prdBig').innerHTML = `${P.pct}%<small>of the PRD done</small>`;
-  $('prdCount').textContent = `${P.acceptanceDone}/${P.acceptanceTotal} acceptance points`;
-  const secs2 = P.sections.filter((x) => x.level === 2 || x.tasks.length);
-  const totalW = secs2.reduce((a, x) => a + Math.max(1, x.total), 0) || 1;
-  const fill = { done: 'var(--ok)', partial: 'var(--ok)', doing: 'var(--accent)', asking: 'var(--ask)', blocked: 'var(--bad)', todo: 'var(--rule-solid)', unplanned: 'transparent' };
-  $('prdBar').innerHTML = secs2.map((x) => `<span style="flex:${Math.max(1, x.total)}${x.state === 'unplanned' ? ';box-shadow:inset 0 0 0 1px var(--idle);background:transparent' : ''}" title="${esc(x.title)}: ${x.done}/${x.total}"><i style="width:${x.total ? (x.done / x.total) * 100 : 0}%;background:${x.state === 'blocked' && !x.done ? 'var(--bad)' : 'var(--ok)'}"></i>${x.state === 'blocked' || x.state === 'asking' || x.state === 'doing' ? `<i style="left:auto;right:0;width:3px;background:${fill[x.state]}"></i>` : ''}</span>`).join('');
-  $('prdSecs').innerHTML = P.sections.map((x) => `<li class="${x.level === 3 ? 'sub3' : ''} ${x.state === 'unplanned' ? 'gap' : ''}" title="${esc(x.title)}"><span class="dot d-${x.state}"></span><span class="nm">${esc(x.title)}</span><span class="ct">${x.state === 'unplanned' ? 'not planned' : `${x.done}/${x.total}`}</span></li>`).join('') || '<li class="gap"><span class="dot d-unplanned"></span><span class="nm">No sections found in prd.md (## headings)</span><span></span></li>';
-  $('prdWarn').hidden = !P.unplanned.length;
-  $('prdWarn').textContent = P.unplanned.length ? `⚠ ${P.unplanned.length} PRD section${P.unplanned.length > 1 ? 's have' : ' has'} no task. Re-plan or add tasks before calling it done.` : '';
-}
-function renderPlan(s) {
+  // a level-2 section rolls up its subsections
+  const roll = (x) => { if (x.level !== 2) return x; const kids = P.sections.filter((k) => k.parent === x.title); return { ...x, done: x.done + kids.reduce((a, k) => a + k.done, 0), total: x.total + kids.reduce((a, k) => a + k.total, 0), state: x.state === 'unplanned' && kids.some((k) => k.total) ? 'partial' : x.state }; };
+  $('secs').innerHTML = `<li class="sec ${section === null ? 'on' : ''}" data-sec=""><span class="nm">All sections</span><span class="ct">${P.pct}%</span></li>` + P.sections.map((raw) => {
+    const x = roll(raw), gap = x.total === 0;
+    return `<li class="sec l${x.level} ${gap ? 'gap' : ''} ${section === x.title ? 'on' : ''}" data-sec="${esc(x.title)}" title="${esc(x.title)}"><span class="nm">${esc(x.title)}</span><span class="ct">${gap ? 'no tasks' : `${x.done}/${x.total}`}</span><span class="bar">${gap ? '' : `<i style="width:${(x.done / x.total) * 100}%"></i>`}</span></li>`;
+  }).join('');
+  $('secAside').textContent = P.unplanned.length ? `${P.unplanned.length} not planned` : '';
+  $('secAside').style.color = P.unplanned.length ? 'var(--ask)' : '';
   const U = s.usage;
-  const win = (label, w) => !w ? '' : `<div style="margin-bottom:10px"><div class="meterline"><span>${label}</span><b>${Math.round(w.pct)}%</b></div><div class="meter${w.pct >= 80 ? ' hot' : ''}"><span style="width:${Math.min(100, w.pct)}%"></span></div><div class="meterline"><span>resets ${when(w.resetsAt)}</span><span>${Math.max(0, 100 - Math.round(w.pct))}% left</span></div></div>`;
-  $('plan').innerHTML = U ? win('5-hour session', U.fiveHour) + win('weekly', U.sevenDay) : '<div class="hint">Shows after the first agent call, or within 10 minutes (Claude subscription only).</div>';
-  $('planAge').textContent = U ? `${span(secs(U.at))} ago` : '';
-}
-function renderRun(s) {
+  const win = (lbl, w) => !w ? '' : `<div class="stat"><span class="lbl">${lbl}</span><span class="val">${Math.round(w.pct)}%</span><div class="meter${w.pct >= 80 ? ' hot' : ''}"><span style="width:${Math.min(100, w.pct)}%"></span></div><div class="note">resets ${when(w.resetsAt)}</div></div>`;
+  $('plan').innerHTML = U ? win('5-hour session', U.fiveHour) + win('Weekly', U.sevenDay) : '<p class="soft" style="font-size:12.5px;margin:0">Shows after the first agent call, or within 10 minutes (Claude subscription only).</p>';
   const T = s.tokens || {};
-  $('tokBig').textContent = fmt(T.total);
-  if (s.budget.tokens) {
-    const pct = Math.min(100, ((T.total || 0) / s.budget.tokens) * 100);
-    $('tokCap').innerHTML = `<div class="meter${pct > 80 ? ' hot' : ''}"><span style="width:${pct}%"></span></div><div class="meterline"><span>${fmt(Math.max(0, s.budget.tokens - (T.total || 0)))} left</span><span>cap ${fmt(s.budget.tokens)}</span></div>`;
-  } else $('tokCap').innerHTML = '';
-  const pct = Math.min(100, ((s.spentUsd || 0) / (s.budget.perRunUsd || 1)) * 100);
-  $('spendBig').textContent = `${money(s.spentUsd)} / $${s.budget.perRunUsd}`;
-  $('meter').className = `meter${pct > 80 ? ' hot' : ''}`;
-  $('meter').firstElementChild.style.width = pct + '%';
-  $('spendLeft').textContent = `${money(Math.max(0, s.budget.perRunUsd - (s.spentUsd || 0)))} left`;
-  $('perTask').textContent = `max $${s.budget.perTaskUsd} per call`;
+  $('tokVal').textContent = fmt(T.total);
+  $('tokCap').innerHTML = s.budget.tokens ? (() => { const p = Math.min(100, ((T.total || 0) / s.budget.tokens) * 100); return `<div class="meter${p > 80 ? ' hot' : ''}"><span style="width:${p}%"></span></div><div class="note" style="font:11.5px/1.3 var(--mono);color:var(--soft)">${fmt(Math.max(0, s.budget.tokens - (T.total || 0)))} left of ${fmt(s.budget.tokens)}</div>`; })() : '';
+  const sp = Math.min(100, ((s.spentUsd || 0) / (s.budget.perRunUsd || 1)) * 100);
+  $('spendVal').textContent = money(s.spentUsd);
+  $('spendMeter').className = `meter${sp > 80 ? ' hot' : ''}`;
+  $('spendMeter').firstElementChild.style.width = sp + '%';
+  $('spendNote').textContent = `${money(Math.max(0, s.budget.perRunUsd - (s.spentUsd || 0)))} left of $${s.budget.perRunUsd} · at most $${s.budget.perTaskUsd} per agent call`;
   const roles = { implement: 0, review: 0 };
   s.tasks.forEach((t) => Object.entries(t.tokensByRole || {}).forEach(([r, x]) => (roles[r] = (roles[r] || 0) + (x.total || 0))));
-  $('tokKv').innerHTML = [['input', '--ink'], ['output', '--muted'], ['cacheRead', '--rule-solid'], ['cacheWrite', '--soft']].map(([k, c]) => `<dt><span class="sw" style="background:var(${c})"></span>${{ cacheRead: 'cache read', cacheWrite: 'cache write' }[k] || k}</dt><dd>${fmt(T[k])}</dd>`).join('') + `<dt>workers</dt><dd>${fmt(roles.implement)}</dd><dt>reviewers</dt><dd>${fmt(roles.review)}</dd>`;
+  $('tokKv').innerHTML = `<dt>input</dt><dd>${fmt(T.input)}</dd><dt>output</dt><dd>${fmt(T.output)}</dd><dt>cache read</dt><dd>${fmt(T.cacheRead)}</dd><dt>cache write</dt><dd>${fmt(T.cacheWrite)}</dd><dt>workers</dt><dd>${fmt(roles.implement)}</dd><dt>reviewers</dt><dd>${fmt(roles.review)}</dd>`;
+  $('foot').textContent = `Branch ${s.branch || '–'} · ${s.repos.join(', ')}`;
 }
 
-/* ---------- task detail with tabs ---------- */
+/* ---------- needs you ---------- */
+function splitRec(q) {
+  const m = String(q).match(/\s*(?:I(?:'d)? recommend(?:ed)?|Recommendation:|Recommended:)\s*([^.?!]+(?:[.?!]|$))/i);
+  if (!m) return { q, rec: null };
+  return { q: (q.slice(0, m.index) + q.slice(m.index + m[0].length)).trim(), rec: m[1].trim().replace(/[.]$/, '') };
+}
+function renderInbox(s) {
+  const asks = s.tasks.filter((t) => t.status === 'needs-human');
+  const blocked = s.tasks.filter((t) => t.status === 'blocked');
+  const n = asks.length + blocked.length;
+  $('needsTitle').innerHTML = n ? `Needs you<span class="count">${n}</span>` : 'Needs you';
+  const key = asks.map((t) => t.id + t.question).join('|') + '#' + blocked.map((t) => t.id + t.blockedReason).join('|');
+  if (key === inboxKey) return;
+  if ($('inbox').contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  inboxKey = key;
+  const card = (t, kind) => {
+    if (kind === 'ask') {
+      const { q, rec } = splitRec(t.question);
+      return `<article class="ncard"><div class="head"><span class="chip c-asking">question</span><button class="link" data-open="${esc(t.id)}">Open task</button></div>
+        <div class="title"><span class="mono">${esc(t.id)}</span>${esc(t.title)}</div><p class="q">${esc(q)}</p>
+        ${rec ? `<div class="rec"><b>recommended</b><span>${esc(rec)}</span></div>` : ''}
+        <textarea rows="1" data-draft="${esc(t.id)}" maxlength="2000" placeholder="${rec ? 'Or write your own answer…' : 'Your answer…'}" aria-label="Answer to ${esc(t.id)}">${esc(drafts[t.id] || '')}</textarea>
+        <div class="row">${rec ? `<button class="btn primary" data-act="answer" data-id="${esc(t.id)}" data-text="${esc(`Go with your recommendation: ${rec}.`)}">Send recommendation</button><button class="btn" data-act="answer" data-id="${esc(t.id)}">Send my answer</button>` : `<button class="btn primary" data-act="answer" data-id="${esc(t.id)}">Send answer</button>`}</div></article>`;
+    }
+    return `<article class="ncard blocked"><div class="head"><span class="chip c-blocked">blocked · ${t.attempts} tries</span><button class="link" data-open="${esc(t.id)}">Open task</button></div>
+      <div class="title"><span class="mono">${esc(t.id)}</span>${esc(t.title)}</div><div class="reason">${esc(t.blockedReason || 'See the attempts in the task.')}</div>
+      <input class="text" data-hintfor="${esc(t.id)}" maxlength="2000" placeholder="A hint for the next try (optional)" value="${esc(hints[t.id] || '')}" aria-label="Hint for ${esc(t.id)}">
+      <div class="row"><button class="btn primary" data-act="hint-retry" data-id="${esc(t.id)}">${ICON.play}Retry</button><button class="btn" data-act="skip" data-id="${esc(t.id)}" data-confirm="1">Skip task</button></div></article>`;
+  };
+  $('inbox').innerHTML = n ? asks.map((t) => card(t, 'ask')).join('') + blocked.map((t) => card(t, 'blocked')).join('')
+    : '<div class="allclear"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="8" fill="none" stroke="var(--ok)" stroke-width="1.5"/><path d="M5.5 9.2l2.3 2.3 4.7-4.8" fill="none" stroke="var(--ok)" stroke-width="1.6"/></svg>Nothing needs you right now.</div>';
+  $('inbox').querySelectorAll('textarea').forEach(grow);
+}
+function grow(ta) { ta.style.height = 'auto'; ta.style.height = Math.min(160, ta.scrollHeight + 2) + 'px'; }
+
+/* ---------- tasks ---------- */
+const GROUPS = { needs: ['asking', 'blocked'], progress: ['now', 'paused'], waiting: ['todo'], done: ['done', 'skipped'] };
+function visibleTasks(s) {
+  let ts = queueOrder(s);
+  if (section) {
+    const ids = new Set([...(s.prd.sections.find((x) => x.title === section)?.tasks || []), ...s.prd.sections.filter((x) => x.parent === section).flatMap((x) => x.tasks)]);
+    ts = ts.filter((t) => ids.has(t.id));
+  }
+  if (filter !== 'all') ts = ts.filter((t) => GROUPS[filter].includes(kindOf(t, s)));
+  return ts;
+}
+function renderFilters(s) {
+  const n = (f) => (f === 'all' ? s.tasks.length : s.tasks.filter((t) => GROUPS[f].includes(kindOf(t, s))).length);
+  const html = [['all', 'All'], ['needs', 'Needs you'], ['progress', 'In progress'], ['waiting', 'Waiting'], ['done', 'Done']].map(([f, l]) => `<button class="fbtn" data-filter="${f}" aria-pressed="${filter === f}">${l}<b>${n(f)}</b></button>`).join('');
+  if ($('filters').dataset.sig !== html) { $('filters').innerHTML = html; $('filters').dataset.sig = html; }
+}
+function renderList(s) {
+  const rows = visibleTasks(s);
+  $('rows').innerHTML = rows.map((t) => {
+    const kd = kindOf(t, s), st = stagesOf(t, s), w = unmet(t, s);
+    const movable = ['todo', 'blocked'].includes(t.status) && kd !== 'now';
+    return `<div class="trow ${t.id === selected && open ? 'sel' : ''} ${kd === 'skipped' ? 'dim' : ''}" ${movable ? 'draggable="true"' : ''} style="--kc:var(--${KCOL[kd] === 'idle' ? 'rule-solid' : KCOL[kd]})" data-task="${esc(t.id)}" tabindex="0" role="button" aria-label="${esc(t.id)} ${esc(t.title)}, ${KLABEL[kd]}">
+      ${movable ? `<button class="btn sm donext" data-act="prioritize" data-id="${esc(t.id)}">Do next</button>` : ''}
+      <span class="railcell"></span>
+      <div class="tname"><div class="t1"><span class="id">${esc(t.id)}</span><span class="tt">${esc(t.title)}</span></div><div class="t2">${esc(t.repo)}${t.prd_ref ? ` · ${esc(t.prd_ref)}` : ''}${w.length && kd !== 'paused' ? ` · <span class="waits">waits for ${esc(w.join(', '))}</span>` : ''}</div></div>
+      <div class="trackcell">${trackSvg(st.out)}</div>
+      <div class="st" style="color:var(--${kd === 'todo' ? 'soft' : KCOL[kd]})">${esc(st.label)}</div>
+      <div class="num">${t.attempts || ''}</div><div class="num">${t.tokens?.total ? fmt(t.tokens.total) : ''}</div><div class="num">${t.spentUsd ? money(t.spentUsd) : ''}</div></div>`;
+  }).join('') || '<div class="empty" style="padding:18px 16px">No tasks match this filter.</div>';
+  renderRail(s, rows);
+}
+// a status mark per row; dependency lines only for the hovered or selected task
+function renderRail(s, rows = visibleTasks(s)) {
+  const rail = $('rail');
+  const els = [...document.querySelectorAll('#rows .trow')];
+  if (!els.length) { rail.innerHTML = ''; return; }
+  const top0 = els[0].offsetTop, H = els.at(-1).offsetTop + els.at(-1).offsetHeight - top0;
+  const mid = new Map(els.map((el) => [el.dataset.task, el.offsetTop - top0 + el.offsetHeight / 2]));
+  const W = 30, x = 21;
+  const focus = hover || (open ? selected : null);
+  let svg = `<defs><marker id="ra" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="var(--ink)"/></marker><marker id="rb" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 z" fill="var(--soft)"/></marker></defs>`;
+  if (focus && mid.has(focus)) {
+    const ft = s.tasks.find((t) => t.id === focus);
+    const inc = (ft.depends_on || []).filter((d) => mid.has(d));
+    const out = rows.filter((t) => (t.depends_on || []).includes(focus)).map((t) => t.id);
+    let k = 0;
+    const arc = (y1, y2, col, mk) => { const off = (k++ % 3) * 3, xx = x - 11 - off, r = Math.min(6, Math.abs(y2 - y1) / 2); return `<path d="M${x - 7},${y1} H${xx + r} Q${xx},${y1} ${xx},${y1 + Math.sign(y2 - y1) * r} V${y2 - Math.sign(y2 - y1) * r} Q${xx},${y2} ${xx + r},${y2} H${x - 9}" fill="none" stroke="var(--${col})" stroke-width="1.5" marker-end="url(#${mk})"/>`; };
+    inc.forEach((d) => (svg += arc(mid.get(d), mid.get(focus), 'ink', 'ra')));
+    out.forEach((o) => (svg += arc(mid.get(focus), mid.get(o), 'soft', 'rb')));
+  }
+  rows.forEach((t) => { if (mid.has(t.id)) svg += markSvg(kindOf(t, s), x, mid.get(t.id)); });
+  rail.setAttribute('width', W); rail.setAttribute('height', H); rail.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  rail.style.width = `${W}px`; rail.style.left = '0'; rail.style.top = `${top0}px`;
+  rail.innerHTML = svg;
+}
+
+/* ---------- drawer ---------- */
 function attemptsOf(t) {
   return (t.notes || '').split('\n').filter(Boolean).map((line) => {
     const m = line.match(/^\[attempt (\d+)\] (.*)$/);
-    if (m) {
-      const r = m[2], stage = /^verify/.test(r) ? 'verify' : /^review/.test(r) ? 'review' : /^commit/.test(r) ? 'commit' : 'implement';
-      return { cls: 't-fail', what: `attempt ${m[1]} · failed at ${stage}`, text: r };
-    }
+    if (m) { const r = m[2], st = /^verify/.test(r) ? 'verify' : /^review/.test(r) ? 'review' : /^commit/.test(r) ? 'commit' : 'build'; return { cls: 't-fail', what: `Try ${m[1]} failed at ${st}`, text: r }; }
     const k = line.match(/^\[(\w[\w ]*)\] ?(.*)$/);
-    if (k) return { cls: { hint: 't-hint', answered: 't-answer', 'retry requested': 't-retry', skipped: 't-retry' }[k[1]] || '', what: k[1], text: k[2] };
-    return { cls: '', what: 'note', text: line };
+    if (k) return { cls: { hint: 't-hint', answered: 't-answer', 'retry requested': 't-retry', skipped: 't-retry' }[k[1]] || '', what: { hint: 'Your hint', answered: 'Your answer', 'retry requested': 'Retry requested', skipped: 'Skipped' }[k[1]] || k[1], text: k[2] };
+    return { cls: '', what: 'Note', text: line };
   });
 }
-function detailActions(t, s) {
-  const a = [];
-  if (t.status === 'needs-human') a.push(`<button class="btn sm accent" data-act="goto" data-id="${esc(t.id)}">Answer <kbd>a</kbd></button>`);
-  if (t.status === 'blocked') a.push(`<button class="btn sm solid" data-act="retry" data-id="${esc(t.id)}">Retry</button>`);
-  if (!['done', 'skipped'].includes(t.status)) a.push(t.paused ? `<button class="btn sm solid" data-act="resume-task" data-id="${esc(t.id)}">Resume task</button>` : `<button class="btn sm" data-act="pause-task" data-id="${esc(t.id)}">Pause task</button>`);
-  if (['todo', 'blocked'].includes(t.status)) a.push(`<button class="btn sm" data-act="skip" data-id="${esc(t.id)}" data-confirm="1">Skip</button>`);
-  return a.join('');
+function depRow(t, s, rel) {
+  const kd = kindOf(t, s);
+  return `<button class="dep" data-open="${esc(t.id)}"><span class="dot" style="background:var(--${KCOL[kd]})"></span><span class="mono">${esc(t.id)}</span><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.title)}</span><span class="rel">${rel} · ${KLABEL[kd]}</span></button>`;
 }
-function detailBody(t, s) {
+function drawerBody(t, s) {
   const byId = new Map(s.tasks.map((x) => [x.id, x]));
-  const chip = (id) => { const x = byId.get(id); return x ? `<button class="chip c-${rowKind(x, s)} linkish-chip" data-pick="${esc(id)}" style="cursor:pointer;font-family:var(--mono)">${esc(id)}</button>` : ''; };
   if (dtab === 'overview') {
-    const neededBy = s.tasks.filter((x) => (x.depends_on || []).includes(t.id)).map((x) => x.id);
-    return `<div class="cols"><div>
-      <h4>acceptance</h4><ul class="check">${t.acceptance.map((a) => `<li class="${t.status === 'done' ? 'ok' : ''}"><b>${t.status === 'done' ? '✓' : '☐'}</b><span>${esc(a)}</span></li>`).join('') || '<li><b>–</b><span>none</span></li>'}</ul>
-      ${t.summary ? `<h4>what the worker did</h4><p style="margin:0 0 16px">${esc(t.summary)}</p>` : ''}
-      ${t.details ? `<h4>details from the plan</h4><p style="margin:0 0 16px">${esc(t.details)}</p>` : ''}
-    </div><div>
-      <h4>prd section</h4><p style="margin:0 0 16px">${t.prd_ref ? esc(t.prd_ref) : '<span class="soft">not linked (prd_ref)</span>'}</p>
-      <h4>verify command</h4><div class="codeline"><code>${esc(t.verify || '–')}</code><button class="btn sm" data-copy="${esc(t.verify || '')}">copy</button></div>
-      <h4>depends on</h4><div class="chips">${(t.depends_on || []).map(chip).join('') || '<span class="soft">nothing</span>'}</div>
-      <h4>needed by</h4><div class="chips">${neededBy.map(chip).join('') || '<span class="soft">nothing</span>'}</div>
-      ${t.commit ? `<h4>commit</h4><div class="codeline"><code>${esc(t.commit)}</code><button class="btn sm" data-copy="${esc(t.commit)}">copy</button></div>` : ''}
-    </div></div>`;
+    const lastCheck = s.checks.filter((k) => k.task === t.id).at(-1);
+    const failing = t.status !== 'done' && (t.failedAt === 'verify' || (lastCheck && lastCheck.code));
+    const accState = t.status === 'done' ? ['ok', '✓', 'passed'] : failing ? ['bad', '✕', 'not passing yet'] : ['', '○', 'pending'];
+    const ev = s.events.filter((e) => e.task === t.id).slice(-5).reverse();
+    const nowBlock = isLive(t, s) || ev.length ? `<section><h4>${isLive(t, s) ? 'now' : 'latest activity'}</h4><div class="nowbox">${isLive(t, s) ? `<p style="margin:0 0 8px;font-weight:500">${esc(stagesOf(t, s).label)}</p>` : ''}${ev.length ? `<div class="feed">${ev.map((e) => `<div class="r"><span class="tm">${hhmmss(e.at)}</span><span class="who">${esc(e.role || '')}</span><span class="d" title="${esc(e.detail)}">${esc(e.tool || e.event)} ${esc(e.detail)}</span></div>`).join('')}</div>` : '<span class="soft">No tool calls yet.</span>'}</div></section>` : '';
+    const deps = [...(t.depends_on || []).map((d) => byId.get(d)).filter(Boolean).map((x) => depRow(x, s, 'waits for')), ...s.tasks.filter((x) => (x.depends_on || []).includes(t.id)).map((x) => depRow(x, s, 'unblocks'))];
+    return `${nowBlock}
+      <section><h4>acceptance</h4><ul class="check">${t.acceptance.map((a) => `<li class="${accState[0]}"><b>${accState[1]}</b><span>${esc(a)}</span><span class="tagx">${accState[2]}</span></li>`).join('') || '<li><b>–</b><span>none</span><span></span></li>'}</ul></section>
+      ${t.summary ? `<section><h4>what the worker did</h4><p style="margin:0">${esc(t.summary)}</p></section>` : ''}
+      ${t.details ? `<section><h4>from the plan</h4><p style="margin:0">${esc(t.details)}</p></section>` : ''}
+      <section><h4>dependencies</h4>${deps.length ? `<div class="deps">${deps.join('')}</div>` : '<span class="soft">None. It can run on its own.</span>'}</section>
+      <section><h4>verify command</h4><div class="codeline"><code>${esc(t.verify || '–')}</code><button class="btn sm quiet" data-copy="${esc(t.verify || '')}">Copy</button></div></section>
+      ${t.commit ? `<section><h4>commit</h4><div class="codeline"><code>${esc(t.commit)}</code><button class="btn sm quiet" data-copy="${esc(t.commit)}">Copy</button></div></section>` : ''}`;
   }
   if (dtab === 'attempts') {
     const items = attemptsOf(t), checks = s.checks.filter((k) => k.task === t.id);
-    return `<div class="cols"><div><h4>history</h4>${items.length ? `<ul class="timeline">${items.map((i) => `<li class="${i.cls}"><span class="what">${esc(i.what)}</span><pre>${esc(i.text)}</pre></li>`).join('')}${t.status === 'done' ? '<li class="t-ok"><span class="what">passed</span>committed</li>' : ''}</ul>` : '<div class="empty">No attempts yet.</div>'}</div>
-      <div><h4>checks the loop ran</h4>${checks.length ? checks.slice().reverse().map((k) => `<div class="feed"><div class="row" style="grid-template-columns:64px minmax(0,1fr) 56px"><span class="time">${hhmmss(k.at)}</span><span class="d">${esc(k.cmd)}</span><span class="${k.code ? 'bad' : 'ok'}">${k.code ? '✗' : '✓'} ${Math.round(k.ms / 1000)}s</span></div></div>`).join('') : '<div class="empty">None yet.</div>'}</div></div>`;
+    return `<section><h4>history</h4>${items.length || t.status === 'done' ? `<ul class="timeline">${items.map((i) => `<li class="${i.cls}"><span class="what">${esc(i.what)}</span><pre>${esc(i.text)}</pre></li>`).join('')}${t.status === 'done' ? `<li class="t-ok"><span class="what">Passed</span>Committed ${esc(t.commit || '')}</li>` : ''}</ul>` : '<div class="empty">No tries yet.</div>'}</section>
+      <section><h4>checks the loop ran</h4>${checks.length ? `<div class="feed">${checks.slice().reverse().map((k) => `<div class="r" style="grid-template-columns:62px minmax(0,1fr) 54px"><span class="tm">${hhmmss(k.at)}</span><span class="d">${esc(k.cmd)}</span><span class="${k.code ? 'bad' : 'ok'}">${k.code ? '✗' : '✓'} ${Math.round(k.ms / 1000)}s</span></div>`).join('')}</div>` : '<div class="empty">None yet.</div>'}</section>`;
   }
   if (dtab === 'activity') {
     const ev = s.events.filter((e) => e.task === t.id).reverse();
-    return ev.length ? `<div class="feed">${ev.map((e) => `<div class="row"><span class="time">${hhmmss(e.at)}</span><span class="who">${esc(e.role || '')}</span><span class="${e.blocked || e.failed ? 'bad' : ''}">${esc(e.tool || e.event)}</span><span class="d" title="${esc(e.detail)}">${esc(e.detail)}</span></div>`).join('')}</div>` : '<div class="empty">No agent activity for this task in the recent feed.</div>';
+    return ev.length ? `<div class="feed">${ev.map((e) => `<div class="r" style="grid-template-columns:62px 70px 70px minmax(0,1fr)"><span class="tm">${hhmmss(e.at)}</span><span class="who">${esc(e.role || '')}</span><span class="${e.blocked || e.failed ? 'bad' : ''}">${esc(e.tool || e.event)}</span><span class="d" title="${esc(e.detail)}">${esc(e.detail)}</span></div>`).join('')}</div>` : '<div class="empty">No agent activity for this task in the recent feed.</div>';
   }
   if (dtab === 'tokens') {
     const R = t.tokensByRole || {}, max = Math.max(1, ...Object.values(R).map((x) => x.total || 0));
     const bar = (x) => !x ? '<div class="tokbar"></div>' : `<div class="tokbar" style="width:${(x.total / max) * 100}%">${[['input', '--ink'], ['output', '--muted'], ['cacheRead', '--rule-solid'], ['cacheWrite', '--soft']].map(([k, c]) => (x[k] ? `<span style="flex:${x[k]};background:var(${c})" title="${k} ${x[k]}"></span>` : '')).join('')}</div>`;
     const share = s.tokens?.total ? Math.round(((t.tokens?.total || 0) / s.tokens.total) * 100) : 0;
-    return `<div class="cols"><div><h4>by role</h4>
-      <div class="tokrow"><span>worker</span>${bar(R.implement)}<span style="text-align:right">${fmt(R.implement?.total)}</span></div>
-      <div class="tokrow"><span>reviewer</span>${bar(R.review)}<span style="text-align:right">${fmt(R.review?.total)}</span></div>
-      <p class="hint">ink = input · slate = output · silver = cache read · soft = cache write</p></div>
-      <div><h4>totals</h4><dl class="kv"><dt>tokens</dt><dd>${fmt(t.tokens?.total)}</dd><dt>share of the run</dt><dd>${share}%</dd><dt>cost</dt><dd>${money(t.spentUsd)}</dd><dt>attempts</dt><dd>${t.attempts || 0}</dd><dt>per attempt</dt><dd>${t.attempts ? fmt(Math.round((t.tokens?.total || 0) / t.attempts)) : '–'}</dd></dl></div></div>`;
+    return `<section><h4>by role</h4><div class="tokrow"><span>worker</span>${bar(R.implement)}<span style="text-align:right">${fmt(R.implement?.total)}</span></div><div class="tokrow"><span>reviewer</span>${bar(R.review)}<span style="text-align:right">${fmt(R.review?.total)}</span></div><p class="soft" style="font-size:12px;margin:0">Dark is input, slate is output, light is cache.</p></section>
+      <section><h4>totals</h4><dl class="kv"><dt>tokens</dt><dd>${fmt(t.tokens?.total)}</dd><dt>share of the run</dt><dd>${share}%</dd><dt>cost</dt><dd>${money(t.spentUsd)}</dd><dt>tries</dt><dd>${t.attempts || 0}</dd><dt>per try</dt><dd>${t.attempts ? fmt(Math.round((t.tokens?.total || 0) / t.attempts)) : '–'}</dd></dl></section>`;
   }
-  // conversation
-  const mine = (s.answers[t.id] || []).map((a) => `<div class="msg"><span class="what">you · ${when(a.at)}</span><pre>${esc(a.text)}</pre></div>`).join('');
-  const all = (s.answers.ALL || []).map((a) => `<div class="msg"><span class="what">note for every task · ${when(a.at)}</span><pre>${esc(a.text)}</pre></div>`).join('');
-  const q = t.status === 'needs-human' ? `<div class="msg q"><span class="what">worker asks</span><pre>${esc(t.question)}</pre></div>` : '';
-  return `${q}${mine || (q ? '' : '<div class="empty">No answers or hints for this task yet. Add one above; the next worker reads it.</div>')}${all ? `<h4 style="margin-top:16px">notes for every task</h4>${all}` : ''}`;
+  const mine = (s.answers[t.id] || []).map((a) => `<div class="msg"><span class="what">You · ${when(a.at)}</span><pre>${esc(a.text)}</pre></div>`).join('');
+  const all = (s.answers.ALL || []).map((a) => `<div class="msg"><span class="what">Note for every task · ${when(a.at)}</span><pre>${esc(a.text)}</pre></div>`).join('');
+  const q = t.status === 'needs-human' ? `<div class="msg q"><span class="what">The worker asks</span><pre>${esc(t.question)}</pre></div>` : '';
+  return `<section>${q}${mine || (q ? '' : '<div class="empty">No answers or hints yet. Leave a hint above; the next worker on this task reads it.</div>')}</section>${all ? `<section><h4>notes for every task</h4>${all}</section>` : ''}`;
 }
-function renderDetail(s) {
-  const t = s.tasks.find((x) => x.id === selected);
-  $('detail').hidden = !t;
-  if (!t) return;
-  const el = document.activeElement;
-  if (el && $('detail').contains(el) && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) return; // don't clobber typing
-  const rk = rowKind(t, s), st = stagesOf(t, s);
-  const why = t.status === 'blocked' ? `<div class="why bad"><b>Blocked:</b> ${esc(t.blockedReason || 'see attempts')}</div>` : t.status === 'needs-human' ? `<div class="why"><b>Asks:</b> ${esc(t.question)}</div>` : '';
-  const dots = STAGES.map(([k, n]) => `<i title="${n.toLowerCase()}: ${st[k].k}" style="background:var(--${{ done: 'ok', now: 'accent', ask: 'ask', fail: 'bad', warn: 'bad', paused: 'hold', idle: 'rule', skip: 'rule' }[st[k].k]})"></i>`).join('');
+function renderDrawer(s) {
+  const d = $('drawer'), t = s.tasks.find((x) => x.id === selected);
+  d.classList.toggle('open', open && !!t); d.setAttribute('aria-hidden', String(!(open && t))); $('scrim').hidden = !(open && t);
+  if (!open || !t) return;
+  if (d.contains(document.activeElement) && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  const kd = kindOf(t, s), st = stagesOf(t, s);
+  const acts = [];
+  if (t.status === 'needs-human') acts.push(`<button class="btn primary sm" data-goto="${esc(t.id)}">Answer</button>`);
+  if (isLive(t, s)) acts.push(`<button class="btn sm danger" data-act="preempt" data-id="${esc(t.id)}" data-pause="1" data-confirm="1">${ICON.stop}Stop now</button>`);
+  if (['todo', 'blocked'].includes(t.status) && !isLive(t, s)) acts.push(`<button class="btn sm" data-act="prioritize" data-id="${esc(t.id)}">Do next</button>`);
+  if (t.status === 'blocked') acts.push(`<button class="btn primary sm" data-act="retry" data-id="${esc(t.id)}">${ICON.play}Retry</button>`);
+  if (!['done', 'skipped'].includes(t.status)) acts.push(t.paused ? `<button class="btn primary sm" data-act="resume-task" data-id="${esc(t.id)}">${ICON.play}Resume task</button>` : `<button class="btn sm" data-act="pause-task" data-id="${esc(t.id)}">${ICON.pause}Pause task</button>`);
+  if (['todo', 'blocked'].includes(t.status)) acts.push(`<button class="btn sm danger" data-act="skip" data-id="${esc(t.id)}" data-confirm="1">Skip</button>`);
+  const why = t.status === 'blocked' ? `<div class="why bad"><b>Blocked.</b> ${esc(t.blockedReason || 'See the attempts.')}</div>` : t.status === 'needs-human' ? `<div class="why"><b>Asks.</b> ${esc(t.question)}</div>` : '';
   const retryable = t.status === 'blocked' || (t.status === 'todo' && t.attempts);
-  const tabs = [['overview', 'Overview'], ['attempts', `Attempts · ${t.attempts || 0}`], ['activity', 'Activity'], ['tokens', 'Tokens'], ['conversation', `Conversation · ${(s.answers[t.id] || []).length}`]];
-  const html = `<div class="dhead"><div><h3><span class="mono">${esc(t.id)}</span>${esc(t.title)}</h3>
-      <div class="dmeta"><span class="chip c-${rk}">${rk}</span><span class="stagedots" aria-label="stages">${dots}</span><span>${esc(t.repo)}</span>${t.prd_ref ? `<span>· ${esc(clip(t.prd_ref, 40))}</span>` : ''}</div></div>
-      <div class="controls">${detailActions(t, s)}</div></div>
-    ${why}
-    ${['done', 'skipped'].includes(t.status) ? '' : `<form class="hintbar" data-hint="${esc(t.id)}"><input class="text" id="hintText" maxlength="2000" placeholder="Hint for the next worker on ${esc(t.id)} (e.g. use Decimal for tax)" aria-label="Hint for ${esc(t.id)}" value="${esc(hints[t.id] || '')}"><button class="btn sm" type="submit" data-mode="save">Save hint <kbd>h</kbd></button>${retryable ? '<button class="btn sm solid" type="submit" data-mode="retry">Hint + retry</button>' : ''}</form>`}
-    <div class="dtabs" role="tablist">${tabs.map(([k, n]) => `<button class="tab" role="tab" data-dtab="${k}" aria-selected="${dtab === k}">${n}</button>`).join('')}</div>
-    <div class="dbody">${detailBody(t, s)}</div>`;
-  if ($('detail').dataset.sig !== html) { $('detail').innerHTML = html; $('detail').dataset.sig = html; }
+  const tabs = [['overview', 'Overview'], ['attempts', `Tries${t.attempts ? ` · ${t.attempts}` : ''}`], ['activity', 'Activity'], ['tokens', 'Tokens'], ['conversation', `Conversation${(s.answers[t.id] || []).length ? ` · ${(s.answers[t.id] || []).length}` : ''}`]];
+  const html = `<div class="dtop">
+      <div class="r1"><h3><span class="mono">${esc(t.id)}</span>${esc(t.title)}</h3><button class="btn quiet sm" data-close aria-label="Close">${ICON.close}</button></div>
+      <div class="dtrack"><div><div class="thead" style="display:grid;grid-template-columns:repeat(5,64px);height:auto;border:0;padding:0 0 4px;text-align:center;font-size:11px"><span>Pick</span><span>Build</span><span>Verify</span><span>Review</span><span>Commit</span></div>${trackSvg(st.out)}</div><span class="st" style="color:var(--${kd === 'todo' ? 'soft' : KCOL[kd]})">${esc(st.label)}</span></div>
+      <div class="meta"><span class="chip c-${kd}" style="margin-right:8px">${KLABEL[kd]}</span>${esc(t.repo)}${t.prd_ref ? ` · ${esc(t.prd_ref)}` : ''} · ${plural(t.attempts || 0, 'try').replace('trys', 'tries')} · ${fmt(t.tokens?.total)} tokens · ${money(t.spentUsd)}</div>
+      ${why}
+      ${['done', 'skipped'].includes(t.status) ? '' : `<form class="dact" data-hint="${esc(t.id)}"><input class="text" id="hintText" maxlength="2000" placeholder="Hint for the next worker on ${esc(t.id)}" aria-label="Hint for ${esc(t.id)}" value="${esc(hints[t.id] || '')}"><button class="btn sm" type="submit" data-mode="save">Save hint</button>${retryable ? '<button class="btn sm primary" type="submit" data-mode="retry">Hint + retry</button>' : ''}</form>`}
+      ${acts.length ? `<div class="dact">${acts.join('')}</div>` : ''}
+    </div>
+    <div class="tabs" role="tablist" style="padding:0 12px">${tabs.map(([k, n]) => `<button class="tab" role="tab" data-dtab="${k}" aria-selected="${dtab === k}">${n}</button>`).join('')}</div>
+    <div class="dbody">${drawerBody(t, s)}</div>`;
+  if (d.dataset.sig !== html) { const sc = d.querySelector('.dbody')?.scrollTop || 0; d.innerHTML = html; d.dataset.sig = html; const b = d.querySelector('.dbody'); if (b) b.scrollTop = sc; }
+}
+
+/* ---------- activity ---------- */
+function renderActivity(s) {
+  $('actSum').textContent = `Activity · ${plural(s.events.length, 'tool call')} · ${plural(s.checks.length, 'check')} · ${plural(s.notifications.length, 'notification')}`;
+  if (!$('activity').open) return;
+  document.querySelectorAll('[data-atab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.atab === atab)));
+  let html;
+  if (atab === 'feed') html = [...s.events].reverse().map((e) => `<div class="r"><span class="tm">${hhmmss(e.at)}</span><span class="who">${esc(e.task || '')}${e.role ? ' · ' + esc(e.role) : ''}</span><span class="${e.blocked || e.failed ? 'bad' : ''}">${esc(e.tool || e.event)}</span><span class="d" title="${esc(e.detail)}">${esc(e.detail)}</span></div>`).join('') || '<div class="empty">No agent activity yet.</div>';
+  else if (atab === 'checks') html = [...s.checks].reverse().map((k) => `<div class="r" style="grid-template-columns:62px 64px minmax(0,1fr) 54px"><span class="tm">${hhmmss(k.at)}</span><span>${esc(k.task)}</span><span class="d">${esc(k.cmd)}</span><span class="${k.code ? 'bad' : 'ok'}">${k.code ? '✗' : '✓'} ${Math.round(k.ms / 1000)}s</span></div>`).join('') || '<div class="empty">None yet.</div>';
+  else html = [...s.notifications].reverse().map((n) => `<div class="r" style="grid-template-columns:62px 96px minmax(0,1fr)"><span class="tm">${hhmmss(n.at)}</span><span class="${n.error ? 'bad' : ''}">${esc(n.kind)}</span><span class="d">${n.sent ? '' : '<span class="soft">(log) </span>'}${esc(n.title.replace(/^\[[^\]]+\]\s*/, ''))}</span></div>`).join('') || '<div class="empty">None yet.</div>';
+  $('actBody').innerHTML = html;
 }
 
 /* ---------- render ---------- */
 function render() {
   if (!state) return;
-  if (state.error) { $('nowTask').innerHTML = `<span class="err">${esc(state.error)}</span>`; return; }
-  const s = state, c = s.counts, L = s.loop;
+  if (state.error) { $('special').innerHTML = `<span class="err">${esc(state.error)}</span>`; return; }
+  const s = state, L = s.loop;
+  renderTop(s); renderSide(s); renderInbox(s); renderFilters(s);
   const alive = L.alive && ACTIVE.includes(L.state), dead = !L.alive && ACTIVE.includes(L.state);
-  $('run').textContent = s.run;
-  document.title = `${s.prd.pct}% · ${s.run}`;
-  const chipState = dead ? 'died' : s.paused && L.state === 'running' ? 'paused' : L.state || 'idle';
-  $('loopChip').className = `chip c-${chipState}`;
-  $('loopChip').textContent = dead ? 'died' : s.paused && L.state === 'running' ? 'pausing' : L.state || 'not started';
-  $('round').textContent = L.round ?? '–';
-  const ctl = controls(s);
-  if ($('controls').dataset.sig !== ctl) { $('controls').innerHTML = ctl; $('controls').dataset.sig = ctl; }
-
-  renderPrd(s);
-  const w = s.waitingOnYou;
-  $('ask').hidden = !w.length;
-  $('askEyebrow').textContent = `waiting on you · ${w.length}`;
-  const key = w.map((q) => q.id + '|' + q.question).join('\n');
-  if (key !== askKey) {
-    askKey = key;
-    $('askList').innerHTML = w.map((q) => `<div class="q" id="q-${esc(q.id)}"><div class="title"><span class="mono">${esc(q.id)}</span>${esc(q.title)}</div><p>${esc(q.question)}</p>
-      <textarea data-draft="${esc(q.id)}" maxlength="2000" placeholder="Your answer to ${esc(q.id)}" aria-label="Answer to ${esc(q.id)}">${esc(drafts[q.id] || '')}</textarea>
-      <div class="actions"><button class="btn accent" data-act="answer" data-id="${esc(q.id)}">Send answer</button>${/recommend/i.test(q.question) ? `<button class="btn ghost-accent" data-act="answer" data-id="${esc(q.id)}" data-text="Go with your recommendation.">Use recommendation</button>` : ''}</div></div>`).join('') + '<div class="hint">or tell the desk on your phone</div>';
-  }
-  renderPlan(s);
-  renderRun(s);
-  $('leftfoot').innerHTML = `branch ${esc(s.branch || '–')}<br>repos ${esc(s.repos.join(', '))}`;
-
-  const cur = s.tasks.find((t) => t.id === L.task);
-  let t1 = 'Not running', t2 = L.state === 'stopped' ? 'Stopped. Start it again from the left.' : '';
-  if (L.state === 'pending') [t1, t2] = ['Plan on hold', `Starts by itself at ${hhmm(L.holdUntil)} unless you stop or change it.`];
-  else if (L.state === 'paused' && alive) [t1, t2] = ['Paused', 'Resume from the left when you are ready.'];
-  else if (L.state === 'waiting') [t1, t2] = ['Waiting for you', w.length ? `${w.map((q) => q.id).join(', ')} need${w.length > 1 ? '' : 's'} an answer.` : 'Only blocked or paused tasks are left.'];
-  else if (alive && L.state === 'running' && cur) [t1, t2] = [`<span class="mono">${esc(cur.id)}</span>${esc(cur.title)}`, `${esc(L.stage || 'working')} · ${esc(cur.repo)} · attempt ${cur.attempts}`];
-  else if (alive && L.state === 'running') [t1, t2] = ['Between tasks', ''];
-  else if (L.state === 'finished') [t1, t2] = ['All done', 'Review the loop branches, then push.'];
-  else if (dead) [t1, t2] = ['<span class="err">The loop process is gone</span>', 'Start it again from the left.'];
-  $('nowTask').innerHTML = t1; $('nowNote').innerHTML = t2;
-  $('taskSub').textContent = `${c.total} tasks · ${c.done} done · ${c['needs-human']} asking · ${c.blocked} blocked${c.paused ? ` · ${c.paused} paused` : ''}`;
-
-  if (!userPicked || !s.tasks.some((t) => t.id === selected)) selected = (cur && alive ? cur.id : null) || w[0]?.id || s.tasks.find((t) => t.status === 'blocked')?.id || topoOrder(s.tasks)[0]?.id || null;
-  $('graph').innerHTML = matrix(s);
-  renderDetail(s);
-  renderActivity(s);
-  tick();
+  let line = '';
+  if (L.state === 'pending') line = `The plan is on hold and starts by itself at ${hhmm(L.holdUntil)} unless you stop it.`;
+  else if (L.state === 'paused' && alive) line = 'Paused. Resume from the top bar.';
+  else if (L.state === 'waiting') line = 'Waiting for you: everything else is done, blocked or paused.';
+  else if (L.state === 'finished') line = 'All done. Review the loop branches, then push.';
+  else if (dead) line = 'The loop process is gone. Start it again from the top bar.';
+  $('special').textContent = line;
+  const cur = s.tasks.find((t) => isLive(t, s));
+  if (!selected || !s.tasks.some((t) => t.id === selected)) selected = cur?.id || topoOrder(s.tasks)[0]?.id || null;
+  renderChart(s); renderList(s); renderDrawer(s); renderActivity(s);
 }
-function renderActivity(s) {
-  document.querySelectorAll('[data-atab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.atab === atab)));
-  $('at-feed').textContent = `Live feed · ${s.events.length}`;
-  $('at-checks').textContent = `Checks · ${s.checks.length}`;
-  $('at-notes').textContent = `Notifications · ${s.notifications.length}`;
-  let html;
-  if (atab === 'feed') html = [...s.events].reverse().map((e) => `<div class="row"><span class="time">${hhmmss(e.at)}</span><span class="who">${esc(e.task || '')}${e.role ? ' · ' + esc(e.role) : ''}</span><span class="${e.blocked || e.failed ? 'bad' : ''}">${esc(e.tool || e.event)}</span><span class="d" title="${esc(e.detail)}">${esc(e.detail)}</span></div>`).join('') || '<div class="empty">No agent activity yet.</div>';
-  else if (atab === 'checks') html = [...s.checks].reverse().map((k) => `<div class="row" style="grid-template-columns:64px 64px minmax(0,1fr) 56px"><span class="time">${hhmmss(k.at)}</span><span>${esc(k.task)}</span><span class="d">${esc(k.cmd)}</span><span class="${k.code ? 'bad' : 'ok'}">${k.code ? '✗' : '✓'} ${Math.round(k.ms / 1000)}s</span></div>`).join('') || '<div class="empty">None yet.</div>';
-  else html = [...s.notifications].reverse().map((n) => `<div class="row" style="grid-template-columns:64px 96px minmax(0,1fr)"><span class="time">${hhmmss(n.at)}</span><span class="${n.error ? 'bad' : ''}">${esc(n.kind)}</span><span class="d" title="${esc(n.message)}">${n.sent ? '' : '<span class="soft">(log) </span>'}${esc(n.title.replace(/^\[[^\]]+\]\s*/, ''))}</span></div>`).join('') || '<div class="empty">None yet.</div>';
-  $('activity').innerHTML = html;
-}
-function tick() {
-  $('clock').textContent = new Date().toLocaleTimeString([], { hour12: false });
-  if (!state || state.error) return;
-  $('elapsed').textContent = state.loop.startedAt ? span(secs(state.loop.startedAt)) : '–';
-  if (state.usage) $('planAge').textContent = `${span(secs(state.usage.at))} ago`;
-}
+setInterval(() => { if (state && !state.error && state.loop.alive && state.loop.startedAt) $('meta').textContent = `round ${state.loop.round ?? 0} · ${span(secs(state.loop.startedAt))}`; }, 15000);
 
 /* ---------- interaction ---------- */
-function pick(id, scroll = true) { selected = id; userPicked = true; $('detail').dataset.sig = ''; render(); if (scroll) $('detail').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+function openTask(id) { selected = id; open = true; $('drawer').dataset.sig = ''; render(); setTimeout(() => $('drawer').querySelector('[data-close]')?.focus({ preventScroll: true }), 30); }
+function closeDrawer() { open = false; render(); document.querySelector(`.trow[data-task="${CSS.escape(selected || '')}"]`)?.focus({ preventScroll: true }); }
 document.addEventListener('input', (e) => {
-  if (e.target.dataset.draft) drafts[e.target.dataset.draft] = e.target.value;
+  if (e.target.dataset.draft) { drafts[e.target.dataset.draft] = e.target.value; grow(e.target); }
+  if (e.target.dataset.hintfor) hints[e.target.dataset.hintfor] = e.target.value;
   if (e.target.id === 'hintText') hints[selected] = e.target.value;
 });
+$('rows').addEventListener('mouseover', (e) => { const r = e.target.closest('.trow'); const id = r?.dataset.task || null; if (id !== hover) { hover = id; state && renderRail(state); } });
+$('rows').addEventListener('mouseleave', () => { hover = null; state && renderRail(state); });
+$('rows').addEventListener('focusin', (e) => { const r = e.target.closest('.trow'); if (r) { hover = r.dataset.task; state && renderRail(state); } });
 document.addEventListener('keydown', (e) => {
   const typing = /INPUT|TEXTAREA/.test(document.activeElement?.tagName);
-  if (e.key === 'Escape') { document.activeElement?.blur(); return; }
-  if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
-  const g = e.target.closest?.('.grow');
-  if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return pick(g.dataset.task); }
-  if (!state || state.error) return;
-  const order = topoOrder(state.tasks).map((t) => t.id);
-  if (e.key === 'j' || e.key === 'k') { const i = order.indexOf(selected); const n = order[Math.max(0, Math.min(order.length - 1, i + (e.key === 'j' ? 1 : -1)))]; if (n) pick(n, false); }
-  else if (e.key === 'a') { const ta = document.querySelector('[data-draft]'); if (ta) { e.preventDefault(); ta.focus(); ta.scrollIntoView({ block: 'center' }); } }
-  else if (e.key === 'h') { const hi = $('hintText'); if (hi) { e.preventDefault(); hi.focus(); } }
+  if (e.key === 'Escape') { if (typing) document.activeElement.blur(); else if (!$('keypop').hidden) $('keypop').hidden = true; else if (open) closeDrawer(); return; }
+  if (typing || e.metaKey || e.ctrlKey || e.altKey || !state || state.error) return;
+  const row = e.target.closest?.('.trow');
+  if (row && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); return openTask(row.dataset.task); }
+  const order = visibleTasks(state).map((t) => t.id);
+  if (e.key === 'j' || e.key === 'k') {
+    e.preventDefault();
+    const base = row?.dataset.task || selected;
+    const i = Math.max(0, order.indexOf(base)), n = order[Math.max(0, Math.min(order.length - 1, i + (e.key === 'j' ? 1 : -1)))];
+    if (!n) return;
+    selected = n; if (open) { $('drawer').dataset.sig = ''; render(); }
+    document.querySelector(`.trow[data-task="${CSS.escape(n)}"]`)?.focus();
+  } else if (e.key === 'Enter' && selected) openTask(selected);
+  else if (e.key === 'a') { const ta = document.querySelector('[data-draft]'); if (ta) { e.preventDefault(); ta.scrollIntoView({ block: 'center' }); ta.focus(); } }
+  else if (e.key === '?') { $('keypop').hidden = !$('keypop').hidden; }
 });
 document.addEventListener('click', async (e) => {
-  const g = e.target.closest('.grow'); if (g) return pick(g.dataset.task);
-  const pk = e.target.closest('[data-pick]'); if (pk) return pick(pk.dataset.pick);
+  if (e.target.closest('#keysBtn')) { const p = $('keypop'); p.hidden = !p.hidden; $('keysBtn').setAttribute('aria-expanded', String(!p.hidden)); return; }
+  if (!e.target.closest('.keys')) $('keypop').hidden = true;
+  if (e.target.closest('[data-close]') || e.target === $('scrim')) return closeDrawer();
+  const o = e.target.closest('[data-open]'); if (o) return openTask(o.dataset.open);
+  const pt = e.target.closest('[data-pt]'); if (pt) { pinned = pinned === pt.dataset.pt ? null : pt.dataset.pt; peek = null; return renderChart(state); }
+  const r = e.target.closest('.trow'); if (r && !e.target.closest('button')) return openTask(r.dataset.task);
+  const sc = e.target.closest('[data-sec]'); if (sc) { section = sc.dataset.sec || null; return render(); }
+  const f = e.target.closest('[data-filter]'); if (f) { filter = f.dataset.filter; $('filters').dataset.sig = ''; return render(); }
   const at = e.target.closest('[data-atab]'); if (at) { atab = at.dataset.atab; return renderActivity(state); }
-  const dt = e.target.closest('[data-dtab]'); if (dt) { dtab = dt.dataset.dtab; $('detail').dataset.sig = ''; return renderDetail(state); }
+  const dt = e.target.closest('[data-dtab]'); if (dt) { dtab = dt.dataset.dtab; $('drawer').dataset.sig = ''; return renderDrawer(state); }
+  const g = e.target.closest('[data-goto]'); if (g) { closeDrawer(); const ta = document.querySelector(`[data-draft="${CSS.escape(g.dataset.goto)}"]`); ta?.scrollIntoView({ behavior: 'smooth', block: 'center' }); ta?.focus({ preventScroll: true }); return; }
   const cp = e.target.closest('[data-copy]'); if (cp) { try { await navigator.clipboard.writeText(cp.dataset.copy); toast('Copied'); } catch { toast('Copy failed', true); } return; }
   const btn = e.target.closest('[data-act]'); if (!btn) return;
   const { act: a, id } = btn.dataset;
-  if (a === 'goto') { document.getElementById(`q-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); document.querySelector(`[data-draft="${id}"]`)?.focus(); return; }
   if (btn.dataset.confirm && !btn.classList.contains('armed')) {
-    btn.classList.add('armed'); const label = btn.innerHTML; btn.textContent = 'Sure?';
+    btn.classList.add('armed'); const label = btn.innerHTML; btn.textContent = 'Click again to confirm';
     setTimeout(() => { btn.classList.remove('armed'); btn.innerHTML = label; }, 4000); return;
   }
   if (a === 'answer') {
     const text = btn.dataset.text || drafts[id] || '';
-    if (!text.trim()) { toast('Write an answer first.', true); document.querySelector(`[data-draft="${id}"]`)?.focus(); return; }
-    if (await act('answer', { id, text }, btn)) { delete drafts[id]; askKey = ''; }
+    if (!text.trim()) { toast('Write an answer first.', true); document.querySelector(`[data-draft="${CSS.escape(id)}"]`)?.focus(); return; }
+    if (await act('answer', { id, text }, btn)) { delete drafts[id]; inboxKey = ''; }
     return;
   }
+  if (a === 'hint-retry') {
+    const text = (hints[id] || '').trim();
+    const ok = text ? await act('hint', { id, text, retry: true }, btn) : await act('retry', { id }, btn);
+    if (ok) { delete hints[id]; inboxKey = ''; }
+    return;
+  }
+  if (a === 'preempt') { await act('preempt', { id, pause: !!btn.dataset.pause }, btn); return; }
   await act(a, id ? { id } : {}, btn);
 });
+// chart: hover shows a task, click pins it
+$('chart').addEventListener('mouseover', (e) => { const pt = e.target.closest('[data-pt]'); const id = pt?.dataset.pt || null; if (id && id !== peek) { peek = id; renderChart(state); } });
+$('chart').addEventListener('mouseleave', () => { if (peek) { peek = null; renderChart(state); } });
+// drag a waiting task onto another row to put it before that row
+let dragId = null;
+$('rows').addEventListener('dragstart', (e) => { const r = e.target.closest('.trow[draggable="true"]'); if (!r) return; dragId = r.dataset.task; r.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId); });
+$('rows').addEventListener('dragend', () => { dragId = null; document.querySelectorAll('.trow').forEach((r) => r.classList.remove('dragging', 'dropbefore')); });
+$('rows').addEventListener('dragover', (e) => { const r = e.target.closest('.trow'); if (!dragId || !r || r.dataset.task === dragId) return; e.preventDefault(); document.querySelectorAll('.dropbefore').forEach((x) => x !== r && x.classList.remove('dropbefore')); r.classList.add('dropbefore'); });
+$('rows').addEventListener('drop', async (e) => { const r = e.target.closest('.trow'); if (!dragId || !r) return; e.preventDefault(); const id = dragId; dragId = null; r.classList.remove('dropbefore'); if (r.dataset.task !== id) await act('move', { id, before: r.dataset.task }); });
 document.addEventListener('submit', async (e) => {
   const f = e.target.closest('form[data-hint]');
   if (f) {
     e.preventDefault();
     const id = f.dataset.hint, text = $('hintText').value, retry = e.submitter?.dataset.mode === 'retry';
     if (!text.trim()) return toast('Write the hint first.', true);
-    if (await act('hint', { id, text, retry }, e.submitter)) { hints[id] = ''; $('hintText').value = ''; $('hintText').blur(); dtab = 'conversation'; $('detail').dataset.sig = ''; }
+    if (await act('hint', { id, text, retry }, e.submitter)) { hints[id] = ''; $('hintText').value = ''; $('hintText').blur(); dtab = 'conversation'; $('drawer').dataset.sig = ''; }
     return;
   }
   if (e.target.id === 'noteForm') {
@@ -696,14 +929,13 @@ document.addEventListener('submit', async (e) => {
     if (await act('note', { text })) $('noteText').value = '';
   }
 });
+$('activity').addEventListener('toggle', () => state && renderActivity(state));
+window.addEventListener('resize', () => state && render());
 
 function connect() {
   const es = new EventSource('/api/stream');
-  es.onopen = () => { $('conn').classList.add('live'); $('connText').textContent = 'live'; };
   es.onmessage = (m) => { state = JSON.parse(m.data); if (state.serverTime) skew = Date.parse(state.serverTime) - Date.now(); render(); };
-  es.onerror = () => { $('conn').classList.remove('live'); $('connText').textContent = 'reconnecting'; };
 }
-setInterval(tick, 1000);
 connect();
 </script>
 </body>

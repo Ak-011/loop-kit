@@ -148,6 +148,17 @@ export function classifyError(msg) {
 // An error about the environment (auth, credit, rate limit) is not the task's fault:
 // give the attempt back and let the loop stop or back off.
 async function agentError(ctx, who, error) {
+  if (/preempted/.test(error)) {
+    const { ws, task, repoName, repo } = ctx;
+    await updateTasks(ws, (d) => {
+      const t = byId(d, task.id);
+      t.status = 'todo';
+      t.attempts = Math.max(0, (t.attempts ?? 1) - 1);
+      t.notes = trimNotes(`${t.notes ?? ''}\n[stopped by you] during ${who}`);
+      if (!isDirty(repo.path)) clearLeftovers(d, repoName, task.id);
+    });
+    return { state: 'continue', task: task.id, outcome: 'preempted' };
+  }
   const kind = classifyError(error);
   if (!kind) return fail(ctx, `${who} crashed: ${error}`);
   const { ws, task, repoName, repo } = ctx;

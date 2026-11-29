@@ -84,6 +84,55 @@ export async function resumeTask(ws, id) {
   });
 }
 
+// Put a task (and the unfinished tasks it waits for) at the front of the queue.
+export async function prioritizeTask(ws, id) {
+  const waitsFor = [];
+  await updateTasks(ws, (doc) => {
+    const t = find(doc, id);
+    if (t.status === 'done' || t.status === 'skipped') throw new Error(`${id} is already ${t.status}`);
+    if (t.status === 'blocked') { t.status = 'todo'; t.attempts = 0; delete t.blockedReason; }
+    delete t.paused;
+    const byId = new Map(doc.tasks.map((x) => [x.id, x]));
+    const chain = [];
+    const add = (x, seen = new Set()) => {
+      if (seen.has(x.id)) return;
+      seen.add(x.id);
+      for (const d of x.depends_on ?? []) { const dep = byId.get(d); if (dep && !['done', 'skipped'].includes(dep.status)) add(dep, seen); }
+      if (!chain.includes(x)) chain.push(x);
+    };
+    add(t);
+    const rest = doc.tasks.filter((x) => !chain.includes(x));
+    const at = rest.findIndex((x) => !['done', 'skipped'].includes(x.status));
+    doc.tasks = at === -1 ? [...rest, ...chain] : [...rest.slice(0, at), ...chain, ...rest.slice(at)];
+    t.prioritizedAt = now();
+    for (const x of chain) {
+      if (x === t) continue;
+      delete x.paused; // the human wants this done next, so what it needs runs too
+      if (x.status === 'blocked') waitsFor.push({ id: x.id, why: 'blocked' });
+      if (x.status === 'needs-human') waitsFor.push({ id: x.id, why: 'asking you' });
+    }
+  });
+  return { waitsFor };
+}
+
+// Reorder: put a task right before another (or at the end when before is null).
+export async function moveTask(ws, id, beforeId) {
+  await updateTasks(ws, (doc) => {
+    const t = find(doc, id);
+    if (beforeId) find(doc, beforeId);
+    const rest = doc.tasks.filter((x) => x !== t);
+    const at = beforeId ? rest.findIndex((x) => x.id === beforeId) : rest.length;
+    doc.tasks = [...rest.slice(0, at), t, ...rest.slice(at)];
+  });
+}
+
+// Stop the agent working on this task now; the attempt is given back. Optionally keep it paused.
+export async function preemptTask(ws, id, { pause = false } = {}) {
+  if (pause) await pauseTask(ws, id);
+  mkdirSync(paths(ws).state, { recursive: true });
+  writeFileSync(paths(ws).preempt, id);
+}
+
 export function approve(ws) {
   mkdirSync(paths(ws).state, { recursive: true });
   writeFileSync(paths(ws).approve, now());

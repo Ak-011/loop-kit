@@ -203,3 +203,59 @@ test('plan rate limits reported by an agent call land in .loop/usage.json', asyn
   assert.equal(u.source, 'agent');
   assert.ok(u.at);
 });
+
+test('prioritizeTask moves a task (and the deps it still needs) to the front of the queue', async () => {
+  const { prioritizeTask } = await import('../plugin/lib/commands.mjs');
+  const { ws } = workspace([task('A', { status: 'done' }), task('B'), task('C'), task('D', { depends_on: ['C'] }), task('E', { status: 'blocked', attempts: 3 })]);
+  await prioritizeTask(ws, 'D');
+  assert.deepEqual(readTasks(ws).tasks.map((t) => t.id), ['A', 'C', 'D', 'B', 'E']);
+  await prioritizeTask(ws, 'E');
+  const e = readTasks(ws).tasks.find((t) => t.id === 'E');
+  assert.equal(e.status, 'todo');
+  assert.equal(e.attempts, 0);
+  assert.equal(readTasks(ws).tasks[1].id, 'E');
+  await assert.rejects(prioritizeTask(ws, 'A'), /A is already done/);
+});
+
+test('moveTask puts a task right before another', async () => {
+  const { moveTask } = await import('../plugin/lib/commands.mjs');
+  const { ws } = workspace([task('A'), task('B'), task('C')]);
+  await moveTask(ws, 'C', 'A');
+  assert.deepEqual(readTasks(ws).tasks.map((t) => t.id), ['C', 'A', 'B']);
+  await moveTask(ws, 'C', null);
+  assert.deepEqual(readTasks(ws).tasks.map((t) => t.id), ['A', 'B', 'C']);
+  await assert.rejects(moveTask(ws, 'Z', 'A'), /no task Z/);
+});
+
+test('preempting the running task stops its agent, gives the attempt back and the loop moves on', async () => {
+  const { preemptTask } = await import('../plugin/lib/commands.mjs');
+  const { ws } = workspace([task('A'), task('B')]);
+  const { d } = deps();
+  const inner = d.runAgent;
+  d.runAgent = async (args) => {
+    if (args.task.id === 'A' && args.role === 'implement') {
+      return new Promise((resolve) => args.signal.addEventListener('abort', () => resolve({ costUsd: 0, error: 'preempted by you' })));
+    }
+    return inner(args);
+  };
+  const loop = runLoop({ ws, cfg: loadProject(ws), deps: d, pollMs: 10, preemptPollMs: 20 });
+  for (let i = 0; i < 100 && readTasks(ws).tasks[0].status !== 'doing'; i++) await new Promise((r) => setTimeout(r, 20));
+  await preemptTask(ws, 'A', { pause: true });
+  // A is paused, so once B is done the loop waits; stop it there
+  for (let i = 0; i < 200 && readTasks(ws).tasks[1].status !== 'done'; i++) await new Promise((r) => setTimeout(r, 20));
+  requestStop(ws);
+  await loop;
+  const [a, b] = readTasks(ws).tasks;
+  assert.equal(b.status, 'done', 'B ran after A was stopped');
+  assert.equal(a.status, 'todo');
+  assert.equal(a.paused, true);
+  assert.equal(a.attempts, 0, 'stopping is not a failed attempt');
+});
+
+test('prioritizeTask resumes paused tasks in the chain and reports what still holds it up', async () => {
+  const { prioritizeTask } = await import('../plugin/lib/commands.mjs');
+  const { ws } = workspace([task('A', { status: 'blocked', attempts: 3 }), task('B', { paused: true }), task('C', { status: 'needs-human', question: 'q?' }), task('D', { depends_on: ['A', 'B', 'C'] })]);
+  const r = await prioritizeTask(ws, 'D');
+  assert.equal(readTasks(ws).tasks.find((t) => t.id === 'B').paused, undefined, 'paused dep resumed');
+  assert.deepEqual(r.waitsFor, [{ id: 'A', why: 'blocked' }, { id: 'C', why: 'asking you' }]);
+});

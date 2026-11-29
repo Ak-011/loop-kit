@@ -22,6 +22,7 @@ export function paths(ws) {
     stop: join(state, 'STOP'),
     approve: join(state, 'APPROVE'),
     pause: join(state, 'PAUSE'),
+    preempt: join(state, 'PREEMPT'),
     usage: join(state, 'usage.json'),
     lock: join(state, 'lock'),
     heartbeat: join(state, 'loop.json'),

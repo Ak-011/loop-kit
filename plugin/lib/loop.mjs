@@ -1,13 +1,13 @@
 // The outer loop: rounds until everything is done, waiting (not exiting) while only
 // questions and blocked tasks are left, so an answer from the phone resumes work.
-import { existsSync, rmSync } from 'node:fs';
+import { existsSync, rmSync, readFileSync } from 'node:fs';
 import { paths, updateTasks, writeJsonAtomic, readTasks, readText } from './workspace.mjs';
 import { recoverDoing, counts } from './tasks.mjs';
 import { runRound } from './round.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export async function runLoop({ ws, cfg, deps, pollMs = 30_000, once = false, backoffMs = (cfg.backoffSec ?? 120) * 1000, holdMs = 0 }) {
+export async function runLoop({ ws, cfg, deps, pollMs = 30_000, once = false, backoffMs = (cfg.backoffSec ?? 120) * 1000, holdMs = 0, preemptPollMs = 1000 }) {
   const p = paths(ws);
   await updateTasks(ws, (d) => recoverDoing(d));
 
@@ -24,7 +24,22 @@ export async function runLoop({ ws, cfg, deps, pollMs = 30_000, once = false, ba
     ...deps,
     runAgent: async (args) => {
       beat({ task: args.task.id, role: args.role, stage: args.role });
-      const r = await deps.runAgent(args);
+      // the human can stop this agent from the monitor or the desk (.loop/PREEMPT holds the task id)
+      const ac = new AbortController();
+      const watch = setInterval(() => {
+        try {
+          if (readFileSync(p.preempt, 'utf8').trim() === args.task.id) {
+            rmSync(p.preempt, { force: true });
+            ac.abort();
+          }
+        } catch {}
+      }, preemptPollMs);
+      let r;
+      try {
+        r = await deps.runAgent({ ...args, signal: ac.signal });
+      } finally {
+        clearInterval(watch);
+      }
       if (r?.rateLimits) writeJsonAtomic(p.usage, { ...r.rateLimits, at: deps.now(), source: 'agent' });
       return r;
     },

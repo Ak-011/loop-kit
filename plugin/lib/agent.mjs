@@ -35,7 +35,7 @@ export function claudeArgs({ budgetUsd, permissionMode, model, settings, addDirs
   return args;
 }
 
-export function runClaude({ claudeBin = 'claude', cwd, prompt, resultPath, ws, task, role, attempt, budgetUsd, permissionMode, model, timeoutMs, kitRoot, useApiKey = false }) {
+export function runClaude({ claudeBin = 'claude', cwd, prompt, resultPath, ws, task, role, attempt, budgetUsd, permissionMode, model, timeoutMs, kitRoot, useApiKey = false, signal }) {
   const args = claudeArgs({ budgetUsd, permissionMode, model, settings: loopSettings(kitRoot), addDirs: [ws] });
   const logs = join(ws, '.loop', 'logs');
   mkdirSync(logs, { recursive: true });
@@ -58,16 +58,22 @@ export function runClaude({ claudeBin = 'claude', cwd, prompt, resultPath, ws, t
       if (err.length > 50_000) err = err.slice(-20_000);
     });
     let timedOut = false;
+    let preempted = false;
     const timer = setTimeout(() => {
       timedOut = true;
       killTree(child);
     }, timeoutMs);
+    signal?.addEventListener('abort', () => {
+      preempted = true;
+      killTree(child);
+    });
     child.on('error', (e) => {
       clearTimeout(timer);
       resolve({ costUsd: 0, error: `could not start claude: ${e.message}` });
     });
     child.on('close', (code) => {
       clearTimeout(timer);
+      if (preempted) return resolve({ costUsd: 0, error: 'preempted by you' });
       writeFileSync(logFile, out || JSON.stringify({ exitCode: code, stderr: err.slice(-4000) }));
       if (timedOut) return resolve({ costUsd: 0, error: `timed out after ${Math.max(1, Math.round(timeoutMs / 60000))} min` });
       const events = jsonLines(out);

@@ -9,6 +9,8 @@ Use only these commands (run them with Bash from {{WS}}):
 - `loop-kit retry <ID>`: give a blocked task three fresh attempts
 - `loop-kit pause` / `loop-kit resume`: hold the whole loop after the current step, and carry on later
 - `loop-kit pause <ID>` / `loop-kit resume <ID>`: hold one task (the loop works around it), and bring it back
+- `loop-kit next <ID>`: put a task first in the queue
+- `loop-kit stop-task <ID>`: stop the task that is running right now and pause it (use with `next` to switch tasks)
 - `loop-kit approve`: start right away while the plan is on hold (state "pending")
 - `loop-kit stop`: stop the loop after the current step, or cancel the plan while it is on hold
 

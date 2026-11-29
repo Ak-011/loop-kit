@@ -12,7 +12,7 @@ import { runLoop } from '../lib/loop.mjs';
 import { runClaude } from '../lib/agent.mjs';
 import { makeNotifier, send } from '../lib/notify.mjs';
 import { runShell, git } from '../lib/exec.mjs';
-import { answerTask, skipTask, retryTask, addNote, requestStop, statusText, initWorkspace, heartbeat, pidAlive, approve, pauseLoop, resumeLoop, pauseTask, resumeTask } from '../lib/commands.mjs';
+import { answerTask, skipTask, retryTask, addNote, requestStop, statusText, initWorkspace, heartbeat, pidAlive, approve, pauseLoop, resumeLoop, pauseTask, resumeTask, prioritizeTask, preemptTask } from '../lib/commands.mjs';
 import { detectRepo } from '../lib/detect.mjs';
 import { checkTools, checkUser, checkWorkspace, formatRows, wrapperScript, newTopic } from '../lib/doctor.mjs';
 import { buildState } from '../lib/monitor-state.mjs';
@@ -43,6 +43,8 @@ While it runs (from the desk or a terminal):
   loop-kit retry <ID>                 three fresh attempts for a blocked task
   loop-kit pause [ID]                 hold the loop after this step, or hold just one task
   loop-kit resume [ID]                carry on (the loop, or that task)
+  loop-kit next <ID>                  put a task first in the queue (with what it waits for)
+  loop-kit stop-task <ID>             stop the running task now and pause it
   loop-kit approve                    start now instead of waiting out the hold
   loop-kit stop                       stop after the current step (or cancel during the hold)
   loop-kit notify-test                send a test notification
@@ -279,6 +281,18 @@ Next:
     }
     resumeLoop(w);
     console.log('Resumed.');
+  },
+  next: async () => {
+    if (!pos[0]) die('usage: loop-kit next <ID>');
+    const { waitsFor } = await prioritizeTask(ws(), pos[0]);
+    console.log(waitsFor.length ? `${pos[0]} is first in line, but it still waits for ${waitsFor.map((w) => `${w.id} (${w.why})`).join(', ')}.` : `${pos[0]} is next in line.`);
+  },
+  'stop-task': async () => {
+    if (!pos[0]) die('usage: loop-kit stop-task <ID>');
+    const w = ws(), hb = heartbeat(w);
+    if (!hb || hb.task !== pos[0] || hb.state !== 'running') die(`${pos[0]} is not running right now.`);
+    await preemptTask(w, pos[0], { pause: true });
+    console.log(`Stopping ${pos[0]} now and pausing it; \`loop-kit resume ${pos[0]}\` brings it back.`);
   },
   approve: () => {
     const w = ws();

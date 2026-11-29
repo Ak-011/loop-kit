@@ -199,3 +199,17 @@ test('runClaude reads the plan rate limits from a stream-json rate_limit_event',
   assert.equal(r.tokens.total, 3);
   assert.deepEqual(r.rateLimits, { fiveHour: { pct: 70, resetsAt: '2026-11-29T08:10:00.000Z' }, sevenDay: { pct: 9, resetsAt: '2026-12-04T19:00:00.000Z' } });
 });
+
+test('runClaude stops the agent when its signal aborts', async () => {
+  const bin = tempDir('bin-');
+  const fake = join(bin, 'claude');
+  writeFileSync(fake, `#!/usr/bin/env node\nsetTimeout(()=>{}, 60000);`);
+  chmodSync(fake, 0o755);
+  const ws = tempDir('ws-');
+  const ac = new AbortController();
+  setTimeout(() => ac.abort(), 200);
+  const t0 = Date.now();
+  const r = await runClaude({ claudeBin: fake, cwd: ws, prompt: 'x', resultPath: join(ws, 'r.json'), ws, task: { id: 'A' }, role: 'implement', attempt: 1, budgetUsd: 1, permissionMode: 'auto', timeoutMs: 30000, kitRoot: '/kit', signal: ac.signal });
+  assert.match(r.error, /preempted/);
+  assert.ok(Date.now() - t0 < 5000);
+});
