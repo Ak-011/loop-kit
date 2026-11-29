@@ -29,7 +29,7 @@ export function wrapperScript() {
 # loop-kit CLI wrapper (written by loop-kit setup)
 R="\${LOOP_KIT_HOME:-}"
 if [ -z "$R" ]; then
-  R=$(ls -dt "$HOME"/.claude/plugins/cache/*/loop-kit/*/ 2>/dev/null | head -1)
+  R=$(ls -d "$HOME"/.claude/plugins/cache/*/loop-kit/*/ 2>/dev/null | sort -V | tail -1) # highest version, not newest folder date
   R="\${R%/}"
 fi
 if [ -z "$R" ] || [ ! -f "$R/bin/loop-kit.mjs" ]; then

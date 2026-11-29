@@ -6,7 +6,7 @@ description: Set up loop-kit on this laptop - phone notifications (ntfy or Slack
 # Set up loop-kit on this laptop
 
 ## Find the CLI
-Use `loop-kit` if it is on PATH. Otherwise: `node "$(ls -dt ~/.claude/plugins/cache/*/loop-kit/*/ | head -1)bin/loop-kit.mjs"`. Below, `loop-kit` means whichever works.
+Use `loop-kit` if it is on PATH. Otherwise: `node "$(ls -d ~/.claude/plugins/cache/*/loop-kit/*/ | sort -V | tail -1)bin/loop-kit.mjs"`. Below, `loop-kit` means whichever works.
 
 ## Steps
 1. **Notifications.** Ask the user how the loop should reach their phone, with ntfy as the recommendation:

@@ -6,7 +6,7 @@ description: Start the autonomous loop for a planned loop-kit workspace, with pr
 # Start the loop
 
 ## Find the CLI
-Use `loop-kit` if it is on PATH. Otherwise: `node "$(ls -dt ~/.claude/plugins/cache/*/loop-kit/*/ | head -1)bin/loop-kit.mjs"`. Below, `loop-kit` means whichever works.
+Use `loop-kit` if it is on PATH. Otherwise: `node "$(ls -d ~/.claude/plugins/cache/*/loop-kit/*/ | sort -V | tail -1)bin/loop-kit.mjs"`. Below, `loop-kit` means whichever works.
 
 ## Steps
 1. You must be in the workspace (the folder with `loop.config.json`). Run `loop-kit doctor --checks`. It runs each repo's check command, which can take minutes. Fix or explain every ✗. Don't start with a red check: the loop could not tell its own failures from old ones.

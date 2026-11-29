@@ -5,7 +5,7 @@ description: Report what the loop-kit loop has done, is doing, and what is waiti
 
 # Loop status
 
-Use `loop-kit` if it is on PATH. Otherwise: `node "$(ls -dt ~/.claude/plugins/cache/*/loop-kit/*/ | head -1)bin/loop-kit.mjs"`.
+Use `loop-kit` if it is on PATH. Otherwise: `node "$(ls -d ~/.claude/plugins/cache/*/loop-kit/*/ | sort -V | tail -1)bin/loop-kit.mjs"`.
 
 1. From the workspace folder, run `loop-kit status`.
 2. Report in this order, short:

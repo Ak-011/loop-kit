@@ -8,7 +8,7 @@ description: Zero-command mode - the user gives a PRD (pasted text, a file or a 
 The person using this does not want to run any command or edit any file. They give you a PRD; you do everything else. Their only jobs: install the ntfy app once and, optionally, react from their phone. Keep chat to the minimum: at most two short questions in the whole flow, and only when you truly cannot decide.
 
 ## Find the CLI
-Use `loop-kit` if it is on PATH; otherwise `node "$(ls -dt ~/.claude/plugins/cache/*/loop-kit/*/ | head -1)bin/loop-kit.mjs"`. Below, `loop-kit` means whichever works. The plugin folder is that path without `bin/loop-kit.mjs`.
+Use `loop-kit` if it is on PATH; otherwise `node "$(ls -d ~/.claude/plugins/cache/*/loop-kit/*/ | sort -V | tail -1)bin/loop-kit.mjs"`. Below, `loop-kit` means whichever works. The plugin folder is that path without `bin/loop-kit.mjs`.
 
 ## 1. Phone (only the first time on this laptop)
 Run `loop-kit doctor`. If it says no notifications are set up:

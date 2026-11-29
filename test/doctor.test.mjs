@@ -23,6 +23,7 @@ test('wrapperScript finds the newest installed plugin copy, with a dev override'
   assert.match(s, /^#!\/bin\/sh/);
   assert.match(s, /LOOP_KIT_HOME/);
   assert.match(s, /\.claude\/plugins\/cache\/\*\/loop-kit\/\*\//);
+  assert.match(s, /sort -V/, 'picks the highest version, not the newest folder date');
   assert.match(s, /exec node "\$R\/bin\/loop-kit\.mjs" "\$@"/);
 });
 

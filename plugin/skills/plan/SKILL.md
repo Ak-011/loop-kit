@@ -8,7 +8,7 @@ description: Turn the PRD in a loop-kit workspace (prd.md + loop.config.json) in
 The loop will run each task with a fresh agent that knows only the task, the PRD and progress.md, then judge it by commands and a reviewer. So every task must be small, self-contained and checkable by a command. A bad plan is the main reason a loop fails. Take the time.
 
 ## Find the CLI
-Use `loop-kit` if it is on PATH. Otherwise: `node "$(ls -dt ~/.claude/plugins/cache/*/loop-kit/*/ | head -1)bin/loop-kit.mjs"`. Below, `loop-kit` means whichever works.
+Use `loop-kit` if it is on PATH. Otherwise: `node "$(ls -d ~/.claude/plugins/cache/*/loop-kit/*/ | sort -V | tail -1)bin/loop-kit.mjs"`. Below, `loop-kit` means whichever works.
 
 ## Steps
 1. **Workspace.** You must be in a folder with `loop.config.json` (else tell the user to run `loop-kit init <dir>` and stop). Read `loop.config.json`, `prd.md` and the existing `tasks.json`. If prd.md is still the placeholder, ask the user for the PRD and stop.
