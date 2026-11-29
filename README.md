@@ -29,7 +29,7 @@ Click any task for its panel: its own loop, actions (answer, pause, do next, sto
 
 <img alt="Task panel for D-02 with its loop, the question, a hint box, acceptance points and dependencies" src="docs/screenshots/task-panel.png">
 
-It works on a phone too:
+The switch at the top right picks Auto (follows your system), Light or Dark, and remembers it. It works on a phone too:
 
 <img alt="The monitor on a phone" src="docs/screenshots/phone.png" width="320">
 

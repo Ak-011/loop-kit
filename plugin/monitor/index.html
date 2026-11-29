@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Loop Monitor</title>
+<script>try { const t = localStorage.getItem('loopkit-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch {}</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ccircle cx=%228%22 cy=%228%22 r=%225.5%22 fill=%22none%22 stroke=%22%23bf4520%22 stroke-width=%222%22/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -27,8 +28,10 @@
     --mono: 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
     --row: 60px;
   }
+  :root { color-scheme: light; }
   @media (prefers-color-scheme: dark) {
-    :root {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
       --paper: #2a2e3d; --card: #323646;
       --ink: #eef0f3; --muted: #c3c6cd; --soft: #9da5b6;
       --rule: rgba(245,245,245,0.09); --rule-solid: rgba(191,192,192,0.22);
@@ -41,6 +44,20 @@
       --idle: #858c9e;
       --store: rgba(245,245,245,0.045);
     }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+      --paper: #2a2e3d; --card: #323646;
+      --ink: #eef0f3; --muted: #c3c6cd; --soft: #9da5b6;
+      --rule: rgba(245,245,245,0.09); --rule-solid: rgba(191,192,192,0.22);
+      --primary: #cdd2dc; --on-primary: #1f2230;
+      --accent: #f08a59; --accent-tint: rgba(240,138,89,0.12);
+      --ok: #9cbf8f; --ok-tint: rgba(156,191,143,0.12);
+      --ask: #d9b46a; --ask-tint: rgba(217,180,106,0.13);
+      --bad: #f08aa8; --bad-tint: rgba(240,138,168,0.11); --on-bad: #2b0f1a;
+      --hold: #94b4d9; --hold-tint: rgba(148,180,217,0.12);
+      --idle: #858c9e;
+      --store: rgba(245,245,245,0.045);
   }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
@@ -330,6 +347,10 @@
   .mapbox svg.focus .mnode:not(.on) { opacity: .45; }
   .medge, .mnode { transition: opacity .15s; }
   .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .theme { display: inline-flex; border: 1px solid var(--rule-solid); border-radius: 8px; padding: 2px; gap: 2px; }
+  .theme button { display: grid; place-items: center; width: 30px; height: 28px; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; }
+  .theme button:hover { color: var(--ink); }
+  .theme button[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); }
   .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: min(440px, calc(100vw - 32px)); background: var(--primary); color: var(--on-primary); border-radius: 8px; padding: 11px 16px; font: 13.5px/1.45 var(--sans); z-index: 20; }
   .toast.err { background: var(--bad); color: var(--on-bad); }
   .flow { animation: flow 1s linear infinite; }
@@ -342,7 +363,11 @@
   <div class="top-in">
     <div class="brand"><span class="kit">loop-kit</span><h1 id="run">loop-kit</h1><span id="lstate" class="lstate"><i></i><span id="lstateText">–</span></span></div>
     <div class="prdmini"><b id="prdPct">–</b><div class="meter"><span id="prdFill"></span></div><small id="prdCount" title="Acceptance points from tasks that are done, out of all planned acceptance points">–</small></div>
-    <div class="topctl"><button class="needpill" id="needPill" hidden></button><span class="meta mono soft" style="font-size:12px" id="meta">–</span><div class="pair" id="controls"></div></div>
+    <div class="topctl"><span class="theme" role="group" aria-label="Theme">
+        <button data-theme-set="auto" aria-label="Auto: follow the system" title="Auto (follow the system)"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor"/></svg></button>
+        <button data-theme-set="light" aria-label="Light" title="Light"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M8 1.5v1.8M8 12.7v1.8M1.5 8h1.8M12.7 8h1.8M3.4 3.4l1.3 1.3M11.3 11.3l1.3 1.3M3.4 12.6l1.3-1.3M11.3 4.7l1.3-1.3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg></button>
+        <button data-theme-set="dark" aria-label="Dark" title="Dark"><svg width="15" height="15" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 9.6A5.8 5.8 0 0 1 6.4 2.5a5.8 5.8 0 1 0 7.1 7.1z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button>
+      </span><button class="needpill" id="needPill" hidden></button><span class="meta mono soft" style="font-size:12px" id="meta">–</span><div class="pair" id="controls"></div></div>
   </div>
   <div class="strip" id="strip"></div>
 </header>
@@ -1070,6 +1095,16 @@ document.addEventListener('submit', async (e) => {
 });
 $('activity').addEventListener('toggle', () => state && renderActivity(state));
 window.addEventListener('resize', () => state && render());
+
+function themeChoice() { const t = document.documentElement.dataset.theme; return t === 'light' || t === 'dark' ? t : 'auto'; }
+function showTheme() { document.querySelectorAll('[data-theme-set]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.themeSet === themeChoice()))); }
+function setTheme(t) {
+  if (t === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = t;
+  try { if (t === 'auto') localStorage.removeItem('loopkit-theme'); else localStorage.setItem('loopkit-theme', t); } catch {}
+  showTheme();
+}
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-theme-set]'); if (b) setTheme(b.dataset.themeSet); });
+showTheme();
 
 function connect() {
   const es = new EventSource('/api/stream');
