@@ -10,7 +10,7 @@ import { probeUsage as realProbe } from '../lib/agent.mjs';
 import { writeJsonAtomic } from '../lib/workspace.mjs';
 import { paths, loadProject, loadUser } from '../lib/workspace.mjs';
 import { makeNotifier } from '../lib/notify.mjs';
-import { answerTask, addNote, skipTask, retryTask, requestStop, approve, heartbeat, pidAlive, pauseLoop, resumeLoop, pauseTask, resumeTask } from '../lib/commands.mjs';
+import { answerTask, addNote, addTaskHint, skipTask, retryTask, requestStop, approve, heartbeat, pidAlive, pauseLoop, resumeLoop, pauseTask, resumeTask } from '../lib/commands.mjs';
 import { spawn } from 'node:child_process';
 import { openSync, mkdirSync } from 'node:fs';
 
@@ -75,6 +75,10 @@ export function startMonitor(ws, { port, host = '127.0.0.1', log = console.log, 
             if (!text) return send(res, 400, { error: 'the note is empty' });
             await addNote(ws, text);
             return send(res, 200, { ok: true, message: 'Noted for every future worker' });
+          case 'hint':
+            await addTaskHint(ws, String(id), text);
+            if (body.retry) await retryTask(ws, String(id));
+            return send(res, 200, { ok: true, message: body.retry ? `Hint saved; ${id} retries with it` : `Hint saved; the next worker on ${id} reads it` });
           case 'skip':
             await skipTask(ws, String(id), text);
             return send(res, 200, { ok: true, message: `${id} skipped` });

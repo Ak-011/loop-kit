@@ -138,3 +138,32 @@ test('the monitor probes plan usage when it is stale and no agent is running, no
     mon.close();
   }
 });
+
+test('hint adds a task-specific note the worker reads; hint with retry also requeues', async () => {
+  const { ws, mon, post } = await boot([task('A', { status: 'blocked', attempts: 3 })]);
+  try {
+    assert.equal((await post({ action: 'hint', id: 'A', text: 'use Decimal for tax' })).status, 200);
+    assert.match(readFileSync(paths(ws).answers, 'utf8'), /## A .*\nuse Decimal for tax/);
+    assert.equal(readTasks(ws).tasks[0].status, 'blocked');
+    assert.equal((await post({ action: 'hint', id: 'A', text: 'and round half up', retry: true })).status, 200);
+    assert.equal(readTasks(ws).tasks[0].status, 'todo');
+    assert.equal((await post({ action: 'hint', id: 'ZZ', text: 'x' })).status, 400);
+  } finally {
+    mon.close();
+  }
+});
+
+test('state carries PRD progress and per-task conversation', async () => {
+  const { ws, mon } = await boot([task('A', { prd_ref: 'Remove items' })]);
+  try {
+    const { writeFileSync } = await import('node:fs');
+    writeFileSync(paths(ws).prd, '# P\n\n## Remove items\nx\n');
+    writeFileSync(paths(ws).answers, '# Answers\n\n## A (2026-11-29T08:00:00.000Z)\nhint here\n');
+    const s = await (await fetch(mon.url + '/api/state')).json();
+    assert.equal(s.prd.sections[0].title, 'Remove items');
+    assert.equal(s.answers.A[0].text, 'hint here');
+    assert.equal(s.tasks[0].prd_ref, 'Remove items');
+  } finally {
+    mon.close();
+  }
+});

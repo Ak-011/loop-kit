@@ -1,6 +1,6 @@
 // What the monitor page shows, built only from files. No LLM involved.
 import { openSync, readSync, closeSync, fstatSync, existsSync, readFileSync } from 'node:fs';
-import { paths, readTasks, loadProject } from './workspace.mjs';
+import { paths, readTasks, loadProject, readText } from './workspace.mjs';
 import { counts } from './tasks.mjs';
 import { heartbeat, pidAlive } from './commands.mjs';
 
@@ -39,6 +39,62 @@ const parse = (lines) =>
     })
     .filter(Boolean);
 
+// ---------- PRD progress: tasks grouped under the PRD's own headings ----------
+const SKIP_SECTION = /decision|out of scope|non-goals?|appendix|open questions|glossary|references/i;
+const norm = (s) => String(s ?? '').toLowerCase().replace(/^[\s#\d.)\-:]+/, '').replace(/[^a-z0-9]+/g, ' ').trim();
+
+export function prdProgress(prdText, tasks) {
+  const sections = [];
+  let parent = null;
+  for (const line of String(prdText ?? '').split('\n')) {
+    const m = line.match(/^(#{2,3})\s+(.+?)\s*#*\s*$/);
+    if (!m) continue;
+    const level = m[1].length, title = m[2].trim();
+    if (SKIP_SECTION.test(title)) { if (level === 2) parent = null; continue; }
+    const sec = { title, level, key: norm(title), tasks: [], done: 0, total: 0, state: 'unplanned', parent: level === 3 ? parent : null };
+    sections.push(sec);
+    if (level === 2) parent = sec;
+  }
+  const other = { title: 'Other', level: 2, key: '', tasks: [], done: 0, total: 0, state: 'unplanned' };
+  const find = (ref) => {
+    const r = norm(ref);
+    if (!r) return null;
+    return sections.find((s) => s.key === r) || sections.filter((s) => s.key.includes(r) || r.includes(s.key)).sort((a, b) => b.key.length - a.key.length)[0] || null;
+  };
+  let aDone = 0, aTotal = 0;
+  for (const t of tasks) {
+    const sec = find(t.prd_ref) || other;
+    sec.tasks.push(t.id);
+    sec._st = (sec._st || []).concat(t.status);
+    if (t.status === 'skipped') continue;
+    sec.total++;
+    const n = Math.max(1, (t.acceptance || []).length);
+    aTotal += n;
+    if (t.status === 'done') { sec.done++; aDone += n; }
+  }
+  for (const s of [...sections, other]) {
+    const st = s._st || [];
+    s.state = !s.tasks.length ? 'unplanned' : s.done === s.total ? 'done' : st.includes('blocked') ? 'blocked' : st.includes('needs-human') ? 'asking' : st.includes('doing') ? 'doing' : s.done ? 'partial' : 'todo';
+    delete s._st;
+  }
+  const covered = (s) => s.tasks.length || sections.some((c) => c.parent === s && c.tasks.length);
+  const unplanned = sections.filter((s) => (s.level === 2 ? !covered(s) : !s.tasks.length && !(s.parent && s.parent.tasks.length))).map((s) => s.title);
+  const out = sections.map(({ parent: p, key, ...rest }) => ({ ...rest, parent: p ? p.title : null }));
+  if (other.tasks.length) { const { key, ...o } = other; out.push(o); }
+  return { pct: aTotal ? Math.round((aDone / aTotal) * 100) : 0, acceptanceDone: aDone, acceptanceTotal: aTotal, sections: out, unplanned };
+}
+
+// answers.md -> { taskId: [{ at, text }], ALL: [...] }
+export function answersByTask(md) {
+  const out = {};
+  for (const part of String(md ?? '').split(/\n(?=## )/)) {
+    const m = part.match(/^## (\S+) \(([^)]+)\)\n?([\s\S]*)$/);
+    if (!m) continue;
+    (out[m[1]] ||= []).push({ at: m[2], text: m[3].trim() });
+  }
+  return out;
+}
+
 export function readUsage(ws) {
   try {
     return JSON.parse(readFileSync(paths(ws).usage, 'utf8'));
@@ -63,8 +119,11 @@ export function buildState(ws, { events = 120 } = {}) {
     tokens: doc.tokens ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
     paused: existsSync(paths(ws).pause),
     usage: readUsage(ws),
+    prd: prdProgress(readText(paths(ws).prd), doc.tasks),
+    answers: answersByTask(readText(paths(ws).answers)),
     budget: cfg.budget,
-    tasks: doc.tasks.map(({ id, repo, title, status, attempts, question, blockedReason, spentUsd, commit, depends_on, acceptance, verify, notes, details, summary, paused, tokens, tokensByRole, failedAt }) => ({
+    tasks: doc.tasks.map(({ id, repo, title, status, attempts, question, blockedReason, spentUsd, commit, depends_on, acceptance, verify, notes, details, summary, paused, tokens, tokensByRole, failedAt, prd_ref }) => ({
+      prd_ref: prd_ref ?? null,
       failedAt: failedAt ?? null,
       paused: !!paused,
       tokens: tokens ?? null,

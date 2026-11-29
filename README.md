@@ -10,7 +10,7 @@ loop-kit is a Claude Code plugin. It takes a PRD, breaks it into small tasks wit
 - **Local commits only**, on a `loop/<run>` branch. `git push` is blocked; pushing stays with you.
 - **It doesn't get stuck on you.** A question parks that task, notifies your phone and the loop moves on. Three failed attempts block the task and notify you.
 - **Phone first:** push notifications (ntfy or Slack), plus a *desk*: a Claude Code Remote Control session you talk to from the Claude app ("status?", "B: use the blue one").
-- **A live monitor** at `http://127.0.0.1:4400`, updated every second: every task's own loop (pick, implement, verify, review, commit) in one view with dependency lines between tasks, tokens per task and per run, your Claude plan usage, and buttons to answer, pause or resume a task or the whole loop, retry, skip, stop and start. A watchdog tells you if the loop dies or stalls.
+- **A live monitor** at `http://127.0.0.1:4400`, updated every second: **PRD progress** by the PRD's own sections (acceptance points done, and sections no task covers), every task's own loop (pick, implement, verify, review, commit) in one view with dependency lines between tasks, tokens per task and per run, your Claude plan usage, and buttons to answer, pause or resume a task or the whole loop, retry, skip, stop and start. Each task opens in tabs (overview, attempts, activity, tokens, conversation), and you can leave a **hint** for the next worker on that task, or hint and retry in one click. Keys: `j`/`k` move, `a` answer, `h` hint. A watchdog tells you if the loop dies or stalls.
 
 ![How the pieces talk](docs/diagrams/architecture.png)
 

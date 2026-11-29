@@ -26,6 +26,7 @@ Use `loop-kit` if it is on PATH. Otherwise: `node "$(ls -dt ~/.claude/plugins/ca
          "title": "Imperative, specific: Validate removed quantity on order edit",
          "acceptance": ["One observable, testable outcome per line, e.g. 'POST /orders/:id/edit with qty > ordered returns 422 QTY_EXCEEDS'"],
          "details": "Where to look and what to reuse: files, functions, endpoints, fixtures. What NOT to touch.",
+         "prd_ref": "the PRD heading this task implements, copied exactly (e.g. \"2. Totals and taxes\")",
          "depends_on": ["CT-01"],
          "verify": "the narrowest command that proves THIS task, e.g. npm test -- order-edit",
          "status": "todo",
@@ -41,6 +42,7 @@ Use `loop-kit` if it is on PATH. Otherwise: `node "$(ls -dt ~/.claude/plugins/ca
    - **acceptance:** each item can become a test. No "works well", "clean", "handles errors" without saying which error and what happens.
    - **verify:** must exist in that repo and finish in a few minutes. The repo's full `check` from loop.config.json also runs after it, so verify can be narrow.
    - **depends_on:** only real dependencies. Fewer edges means more tasks can run when one is blocked.
+   - **prd_ref:** every task names the PRD section (`##` or `###` heading, copied exactly) it delivers. The monitor shows PRD progress by section and flags sections no task covers, so cover every in-scope section.
    - **Order** the array in the order you would build it.
    - Nothing outside the PRD. Integration on a deployed environment is the human's step after the loop; don't plan tasks that need a deploy.
 6. **Validate:** run `loop-kit validate` and fix every error.

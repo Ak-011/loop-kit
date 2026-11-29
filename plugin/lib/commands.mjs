@@ -24,6 +24,16 @@ export async function answerTask(ws, id, text) {
   });
 }
 
+// A hint for one task: the next worker on that task reads it (answers.md, "## <ID>").
+export async function addTaskHint(ws, id, text) {
+  if (!text?.trim()) throw new Error('the hint is empty');
+  await updateTasks(ws, (doc) => {
+    const t = find(doc, id);
+    appendAnswer(ws, id, text, now());
+    t.notes = `${t.notes ?? ''}\n[hint] ${text.slice(0, 300)}`.trim();
+  });
+}
+
 export async function addNote(ws, text) {
   appendAnswer(ws, 'ALL', text, now());
 }
