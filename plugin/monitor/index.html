@@ -343,7 +343,7 @@
   .mapbox svg { display: block; margin: 0 auto; }
   .mnode { cursor: pointer; outline: none; }
   .mnode:hover .mbox, .mnode:focus-visible .mbox { stroke-width: 1.8; }
-  .mapbox svg.focus .medge:not(.on) { opacity: .07; }
+  .mapbox svg.focus .medge:not(.on) { opacity: .05; }
   .mapbox svg.focus .mnode:not(.on) { opacity: .3; }
   .mapbox svg.focus path.medge.on { stroke-width: 2; }
   .mring { opacity: 0; transition: opacity .15s; }
@@ -822,96 +822,75 @@ function renderMap(s) {
   const tasks = visibleTasks(s);
   const box = $('mapbox');
   if (!tasks.length) { box.innerHTML = '<div class="empty" style="padding:18px">No tasks match this filter.</div>'; box.dataset.sig = ''; mapGraph = null; focusMap(null); return; }
-  const byId = new Map(tasks.map((t) => [t.id, t])), g = graphOf(tasks);
-  mapGraph = g;
-  const deps = (t) => g.red.get(t.id);
+  mapGraph = graphOf(tasks);
+  const ids = new Set(tasks.map((t) => t.id)), byId = new Map(tasks.map((t) => [t.id, t]));
+  const deps = (t) => (t.depends_on || []).filter((d) => ids.has(d));
   const level = new Map();
   const lv = (t, seen = new Set()) => { if (level.has(t.id)) return level.get(t.id); if (seen.has(t.id)) return 0; seen.add(t.id); const ds = deps(t).map((d) => byId.get(d)); const l = ds.length ? 1 + Math.max(...ds.map((d) => lv(d, seen))) : 0; level.set(t.id, l); return l; };
   tasks.forEach((t) => lv(t));
   const cols = [];
   tasks.forEach((t) => (cols[level.get(t.id)] ||= []).push(t));
-  // order each column by where its dependencies sit (fewer crossings); tasks that unlock more go on top
-  const rowOf = new Map(), kids = (t) => g.down.get(t.id).size;
+  // order each column by where its dependencies sit (fewer crossings)
+  const rowOf = new Map();
   cols.forEach((col, c) => {
-    if (c) col.sort((a, b) => avg(a) - avg(b) || kids(b) - kids(a));
+    if (c) col.sort((a, b) => avg(a) - avg(b));
     col.forEach((t, r) => rowOf.set(t.id, r));
   });
   function avg(t) { const ds = deps(t); return ds.length ? ds.reduce((a, d) => a + rowOf.get(d), 0) / ds.length : 0; }
-  const NW = 216, NH = 76, GAP = 80, RG = 32, PX = 28, PY = 40, LEG = 64, PITCH = NH + RG;
+  const NW = 216, NH = 76, GAP = 112, RG = 40, PX = 28, PY = 40, LEG = 64;
   const R = Math.max(...cols.map((c) => c.length));
-  const W = PX * 2 + cols.length * NW + (cols.length - 1) * GAP;
+  const edges = [];
+  tasks.forEach((t) => deps(t).forEach((d) => edges.push({ from: d, to: t.id })));
+  // every line keeps its own lane, so a gap grows with the lines that run through it instead of spilling into the next column
+  const LS = 7, MARG = 28, leftN = [], rightN = [];
+  edges.forEach((e) => { const a = level.get(e.from), b = level.get(e.to); leftN[a] = (leftN[a] || 0) + 1; if (b - a > 1) rightN[b - 1] = (rightN[b - 1] || 0) + 1; });
+  const gapW = cols.map((_, c) => Math.max(GAP, MARG * 2 + ((leftN[c] || 0) + (rightN[c] || 0)) * LS));
+  const colX = [PX];
+  cols.forEach((_, c) => (colX[c + 1] = colX[c] + NW + gapW[c]));
+  const W = colX[cols.length - 1] + NW + PX;
   const H = PY + R * NH + (R - 1) * RG + 32 + LEG;
   const pos = new Map();
-  cols.forEach((col, c) => col.forEach((t, r) => pos.set(t.id, { x: PX + c * (NW + GAP), y: PY + r * PITCH, c, r })));
-  const gx = (c) => PX + c * (NW + GAP) + NW; // left edge of the gap after column c
-  // tasks that wait for exactly the same tasks share one bus instead of one line each
-  const groups = new Map();
-  tasks.forEach((t) => { const ds = [...deps(t)].sort(); if (!ds.length) return; const k = ds.join('|'); (groups.get(k) || groups.set(k, { src: ds, dst: [] }).get(k)).dst.push(t.id); });
-  const G = [...groups.values()];
-  G.forEach((gr) => { gr.c = pos.get(gr.dst[0]).c; gr.my = gr.dst.reduce((a, d) => a + pos.get(d).y, 0) / gr.dst.length; });
-  // fan the out ports: one per bus a task feeds, ordered by where that bus goes
-  const outs = new Map();
-  G.forEach((gr) => gr.src.forEach((sid) => (outs.get(sid) || outs.set(sid, []).get(sid)).push(gr)));
-  outs.forEach((l) => l.sort((a, b) => a.c - b.c || a.my - b.my));
-  const outY = (sid, gr) => { const l = outs.get(sid), p = pos.get(sid); return p.y + Math.round((NH * (l.indexOf(gr) + 1)) / (l.length + 1)); };
-  const laneUse = new Map(), lane = (gap) => { const n = laneUse.get(gap) || 0; laneUse.set(gap, n + 1); return n; };
-  const laneX = (gap, n) => gx(gap) + 20 + (n % 4) * 12;
-  const chanUse = new Map(), chanY = (r) => { const k = chanUse.get(r) || 0; chanUse.set(r, k + 1); return PY + r * PITCH - RG / 2 + ((k % 3) - 1) * 6; };
+  cols.forEach((col, c) => col.forEach((t, r) => pos.set(t.id, { x: colX[c], y: PY + r * (NH + RG), c, r })));
+  // fan the attach points on each box edge
+  const outs = new Map(), ins = new Map();
+  edges.forEach((e) => { (outs.get(e.from) || outs.set(e.from, []).get(e.from)).push(e); (ins.get(e.to) || ins.set(e.to, []).get(e.to)).push(e); });
+  outs.forEach((l) => l.sort((a, b) => pos.get(a.to).y - pos.get(b.to).y));
+  ins.forEach((l) => l.sort((a, b) => pos.get(a.from).y - pos.get(b.from).y));
+  const port = (list, e, p) => p.y + Math.round((NH * (list.indexOf(e) + 1)) / (list.length + 1));
+  // lanes: every edge gets its own vertical in each gap it uses
+  const laneUse = new Map(); // gap index -> count
+  const lane = (g) => { const n = laneUse.get(g) || 0; laneUse.set(g, n + 1); return n; };
+  const laneRUse = new Map(), laneR = (g) => { const n = laneRUse.get(g) || 0; laneRUse.set(g, n + 1); return n; };
+  const chanUse = new Map();
   const curId = s.loop.alive && s.loop.state === 'running' ? s.loop.task : null;
-  const isDone = (id) => ['done', 'skipped'].includes(byId.get(id).status);
-  const segs = [];
-  const seg = (pts, pairs, arrow) => segs.push({ pts, pairs, arrow });
-  G.sort((a, b) => a.c - b.c || a.my - b.my);
-  G.forEach((gr) => {
-    const gap = gr.c - 1, xb = laneX(gap, lane(gap)), x2 = pos.get(gr.dst[0]).x - 2;
-    const pairs = gr.src.flatMap((a) => gr.dst.map((b) => [a, b]));
-    // where each source joins the bus
-    const join = new Map();
-    gr.src.forEach((sid) => {
-      const a = pos.get(sid), y1 = outY(sid, gr), x1 = a.x + NW;
-      const mine = pairs.filter((p) => p[0] === sid);
-      if (a.c === gap) { join.set(sid, y1); if (!(gr.src.length === 1 && gr.dst.length === 1)) seg([[x1, y1], [xb, y1]], mine); return; }
-      // skip columns through the free channel between rows, never behind a box
-      const xl = laneX(a.c, lane(a.c)), cy = chanY(a.r);
-      join.set(sid, cy);
-      if (!(gr.src.length === 1 && gr.dst.length === 1)) seg([[x1, y1], [xl, y1], [xl, cy], [xb, cy]], mine);
-      else join.set(sid, { pre: [[x1, y1], [xl, y1], [xl, cy]], y: cy });
-    });
-    if (gr.src.length === 1 && gr.dst.length === 1) {
-      // a single line: one rounded path
-      const sid = gr.src[0], b = pos.get(gr.dst[0]), y2 = b.y + NH / 2, j = join.get(sid);
-      const pre = typeof j === 'object' ? j.pre : [[pos.get(sid).x + NW, j]], jy = typeof j === 'object' ? j.y : j;
-      const pts = jy === y2 && pre.length === 1 ? [pre[0], [x2, y2]] : [...pre, [xb, jy], [xb, y2], [x2, y2]];
-      seg(pts, pairs, true);
-      return;
-    }
-    // the bus: trunk pieces between consecutive joins, each knowing which pairs run through it
-    const stops = [...new Set([...gr.src.map((sid) => join.get(sid)), ...gr.dst.map((d) => pos.get(d).y + NH / 2)])].sort((p, q) => p - q);
-    for (let i = 0; i < stops.length - 1; i++) {
-      const lo = stops[i], hi = stops[i + 1];
-      const thru = pairs.filter(([a, b]) => { const ya = join.get(a), yb = pos.get(b).y + NH / 2; return Math.min(ya, yb) <= lo && Math.max(ya, yb) >= hi; });
-      if (thru.length) seg([[xb, lo], [xb, hi]], thru);
-    }
-    gr.dst.forEach((d) => { const y2 = pos.get(d).y + NH / 2; seg([[xb, y2], [x2, y2]], pairs.filter((p) => p[1] === d), true); });
-    stops.forEach((y) => segs.push({ dot: [xb, y], pairs: pairs.filter(([a, b]) => join.get(a) === y || pos.get(b).y + NH / 2 === y || (Math.min(join.get(a), pos.get(b).y + NH / 2) < y && Math.max(join.get(a), pos.get(b).y + NH / 2) > y)) }));
-  });
   let eSvg = '';
-  segs.forEach((sg) => {
-    const live = sg.pairs.some((p) => p[1] === curId), done = sg.pairs.every((p) => isDone(p[0]));
+  edges.sort((a, b) => pos.get(a.from).c - pos.get(b.from).c || pos.get(a.to).y - pos.get(b.to).y);
+  edges.forEach((e) => {
+    const a = pos.get(e.from), b = pos.get(e.to), x1 = a.x + NW, x2 = b.x, y1 = port(outs.get(e.from), e, a), y2 = port(ins.get(e.to), e, b);
+    const gx = (c) => colX[c] + NW; // left of gap c
+    const l1 = lane(a.c), xl1 = gx(a.c) + MARG + l1 * LS;
+    let pts;
+    if (b.c - a.c === 1) pts = y1 === y2 ? [[x1, y1], [x2 - 2, y2]] : [[x1, y1], [xl1, y1], [xl1, y2], [x2 - 2, y2]];
+    else {
+      // skip columns through the free channel between rows, never behind a box
+      const chRow = Math.min(b.r, a.r), cy0 = PY + chRow * (NH + RG) - RG / 2;
+      const k = chanUse.get(chRow) || 0; chanUse.set(chRow, k + 1);
+      const cy = cy0 + (k % 3) * 8 - 8;
+      const xl2 = gx(b.c - 1) + gapW[b.c - 1] - MARG - laneR(b.c - 1) * LS;
+      pts = [[x1, y1], [xl1, y1], [xl1, cy], [xl2, cy], [xl2, y2], [x2 - 2, y2]];
+    }
+    const src = byId.get(e.from), live = e.to === curId, done = ['done', 'skipped'].includes(src.status);
     const col = live ? 'accent' : done ? 'ink' : 'soft';
-    const dp = esc(sg.pairs.map((p) => p.join('>')).join(' '));
-    if (sg.dot) { eSvg += `<circle class="medge" data-p="${dp}" cx="${sg.dot[0]}" cy="${sg.dot[1]}" r="2.6" fill="var(--${col})"/>`; return; }
-    eSvg += `<path class="medge${live ? ' flow' : ''}" data-p="${dp}" d="${elbow(sg.pts)}" fill="none" stroke="var(--${col})" stroke-width="${live ? 1.6 : 1.2}" ${done && !live ? '' : `stroke-dasharray="${live ? '6,4' : '5,4'}"`} ${sg.arrow ? `marker-end="url(#mk-${col})"` : ''}/>`;
+    eSvg += `<path class="medge${live ? ' flow' : ''}" data-p="${esc(e.from)}>${esc(e.to)}" d="${elbow(pts)}" fill="none" stroke="var(--${col})" stroke-width="${live ? 1.6 : 1.2}" ${live ? 'stroke-dasharray="6,4"' : done ? '' : 'stroke-dasharray="5,4"'} marker-end="url(#mk-${col})"/>`;
   });
   let nSvg = '';
-  const fit = (str, n) => (str.length > n ? str.slice(0, n - 1) + '…' : str);
   tasks.forEach((t) => {
     const p = pos.get(t.id), kd = kindOf(t, s), st = stagesOf(t, s), [fill, stroke, tagc, dash] = NODE[kd];
     const tag = { now: 'NOW', done: 'DONE', asking: 'ASKING', blocked: 'BLOCKED', paused: 'PAUSED', todo: 'WAITING', skipped: 'SKIPPED' }[kd];
     const tw = tag.length * 6.4 + 14;
-    const title = fit(t.title, 25);
+    const title = t.title.length > 25 ? t.title.slice(0, 24) + "…" : t.title;
     // the status line has room for 19 mono characters after the stage dots
-    const w = st.label.startsWith('Waits for') ? unmet(t, s) : [];
+    const fit = (str, n) => (str.length > n ? str.slice(0, n - 1) + '…' : str), w = st.label.startsWith('Waits for') ? unmet(t, s) : [];
     const sub = w.length > 1 && st.label.length > 19 ? fit(`Waits for ${w[0]}`, 16) + ` +${w.length - 1}` : fit(st.label, 19);
     const dots = STAGES.map((k, i) => { const v = st.out[k], cx = p.x + 16 + i * 13, cy = p.y + NH - 16; const c = { done: 'ok', now: 'accent', ask: 'ask', fail: 'bad', warn: 'bad', idle: 'rule-solid', skip: 'rule' }[v]; return v === 'idle' || v === 'skip' ? `<circle cx="${cx}" cy="${cy}" r="3.2" fill="none" stroke="var(--${c})" stroke-width="1.2"/>` : `<circle cx="${cx}" cy="${cy}" r="3.6" fill="var(--${c})"/>`; }).join('');
     nSvg += `<g class="mnode" data-task="${esc(t.id)}" tabindex="0" role="button" aria-label="${esc(t.id)} ${esc(t.title)}, ${KLABEL[kd]}">
@@ -933,10 +912,8 @@ function renderMap(s) {
   leg += `<line x1="${lx + 6}" y1="${ly + 5}" x2="${lx + 34}" y2="${ly + 5}" stroke="var(--ink)" stroke-width="1.2" marker-end="url(#mk-ink)"/><text x="${lx + 42}" y="${ly + 9}" fill="var(--muted)" font-size="11" font-family="var(--sans)">finished first</text>`;
   lx += 130;
   leg += `<line x1="${lx}" y1="${ly + 5}" x2="${lx + 28}" y2="${ly + 5}" stroke="var(--soft)" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#mk-soft)"/><text x="${lx + 36}" y="${ly + 9}" fill="var(--muted)" font-size="11" font-family="var(--sans)">still to finish</text>`;
-  lx += 126;
-  leg += `<circle cx="${lx + 4}" cy="${ly + 5}" r="2.6" fill="var(--soft)"/><line x1="${lx + 4}" y1="${ly - 3}" x2="${lx + 4}" y2="${ly + 13}" stroke="var(--soft)" stroke-width="1.2"/><text x="${lx + 14}" y="${ly + 9}" fill="var(--muted)" font-size="11" font-family="var(--sans)">shared wait</text>`;
   const defs = `<defs>${['ink', 'soft', 'accent'].map((c) => `<marker id="mk-${c}" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="var(--${c})"/></marker>`).join('')}</defs>`;
-  const svg = `<svg id="mapsvg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;min-width:${Math.round(W * 0.78)}px;height:auto" role="img" aria-labelledby="map-title map-desc" xmlns="http://www.w3.org/2000/svg"><title id="map-title">Task map</title><desc id="map-desc">Each task is a box; an arrow means the task on the left must finish first. Tasks that wait for the same tasks share one line.</desc>${defs}${eSvg}${nSvg}${leg}</svg>`;
+  const svg = `<svg id="mapsvg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;min-width:${Math.round(W * 0.78)}px;height:auto" role="img" aria-labelledby="map-title map-desc" xmlns="http://www.w3.org/2000/svg"><title id="map-title">Task map</title><desc id="map-desc">Each task is a box; an arrow means the task on the left must finish first.</desc>${defs}${eSvg}${nSvg}${leg}</svg>`;
   if (box.dataset.sig !== svg) { box.innerHTML = svg; box.dataset.sig = svg; }
   focusMap(mapFocus());
 }
@@ -961,6 +938,9 @@ function focusMap(id) {
     const ps = id ? e.dataset.p.split(' ').map((x) => x.split('>')) : [];
     e.classList.toggle('on', ps.some(hot));
   });
+  // traced lines draw above the faded ones, still under the boxes
+  const firstNode = svg.querySelector('.mnode');
+  if (id && firstNode) svg.querySelectorAll('.medge.on').forEach((e) => svg.insertBefore(e, firstNode));
   svg.querySelectorAll('.mnode').forEach((n) => { const k = n.dataset.task; n.classList.toggle('on', k === id || chainUp.has(k) || chainDown.has(k)); n.classList.toggle('me', k === id); });
 }
 
