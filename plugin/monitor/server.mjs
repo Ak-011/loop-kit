@@ -10,6 +10,7 @@ import { probeUsage as realProbe } from '../lib/agent.mjs';
 import { writeJsonAtomic } from '../lib/workspace.mjs';
 import { paths, loadProject, loadUser } from '../lib/workspace.mjs';
 import { makeNotifier } from '../lib/notify.mjs';
+import { startInbox } from '../lib/inbox.mjs';
 import { answerTask, addNote, addTaskHint, skipTask, retryTask, requestStop, approve, heartbeat, pidAlive, pauseLoop, resumeLoop, pauseTask, resumeTask, prioritizeTask, moveTask, preemptTask } from '../lib/commands.mjs';
 import { spawn } from 'node:child_process';
 import { openSync, mkdirSync } from 'node:fs';
@@ -31,9 +32,12 @@ function signature(ws) {
     .join('|');
 }
 
-export function startMonitor(ws, { port, host = '127.0.0.1', log = console.log, exitWhenIdle = true, probeUsage = realProbe, usageCheckMs = 60_000 } = {}) {
+export function startMonitor(ws, { port, host = '127.0.0.1', log = console.log, exitWhenIdle = true, probeUsage = realProbe, usageCheckMs = 60_000, inbox = false } = {}) {
   const cfg = loadProject(ws);
-  const notify = makeNotifier({ user: loadUser(), cfg, ws });
+  const user = loadUser();
+  const notify = makeNotifier({ user, cfg, ws });
+  // replies typed in the ntfy app run as commands (the monitor lives as long as the run)
+  const stopInbox = inbox ? startInbox({ ws, cfg, user, log: (m) => log(`[inbox] ${m}`) }) : null;
   const listenPort = port ?? cfg.monitorPort;
   const clients = new Set();
   // Actions need this token, which only the page we serve can read (same-origin), plus
@@ -224,6 +228,7 @@ export function startMonitor(ws, { port, host = '127.0.0.1', log = console.log, 
           clearInterval(pump);
           clearInterval(dog);
           clearInterval(usageTimer);
+          stopInbox?.();
           for (const c of clients) c.end();
           server.closeAllConnections?.();
           server.close();

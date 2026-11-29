@@ -29,11 +29,11 @@ export async function send(n, { kind, fullTitle, body, fetchFn = globalThis.fetc
     case 'ntfy': {
       if (!n.ntfyTopic) throw new Error('ntfyTopic missing');
       const server = (n.ntfyServer || 'https://ntfy.sh').replace(/\/$/, '');
-      const res = await fetchFn(`${server}/${encodeURIComponent(n.ntfyTopic)}`, {
-        method: 'POST',
-        headers: { Title: ascii(fullTitle), Priority: HIGH.has(kind) ? 'high' : 'default', Tags: tag(kind) },
-        body: body || fullTitle,
-      });
+      const url = `${server}/${encodeURIComponent(n.ntfyTopic)}`;
+      const acts = actions(kind, fullTitle, url);
+      const headers = { Title: ascii(fullTitle), Priority: HIGH.has(kind) ? 'high' : 'default', Tags: `${tag(kind)},loopkit` };
+      if (acts) headers.Actions = acts;
+      const res = await fetchFn(url, { method: 'POST', headers, body: (body || fullTitle) + replyHint(kind, fullTitle) });
       if (!res.ok) throw new Error(`ntfy answered ${res.status}`);
       break;
     }
@@ -63,6 +63,23 @@ function macNotify(title, body) {
   try {
     spawn('osascript', ['-e', `display notification ${q(body.slice(0, 200))} with title ${q(title)}`], { stdio: 'ignore', detached: true }).unref();
   } catch {}
+}
+
+// Buttons on the notification. Each one posts a reply to the same topic, which the inbox runs.
+const taskOf = (fullTitle) => fullTitle.match(/^\[[^\]]*\] (\S+) (?:blocked|needs your answer)$/)?.[1];
+export function actions(kind, fullTitle, url) {
+  const b = (label, cmd) => `http, ${label}, ${url}, method=POST, body=${cmd}, clear=true`;
+  const id = taskOf(fullTitle);
+  if (kind === 'plan-ready') return [b('Start now', 'go'), b("Don't start", 'stop')].join('; ');
+  if (kind === 'blocked' && id) return [b('Retry', `retry ${id}`), b('Skip', `skip ${id}`)].join('; ');
+  if (['stalled', 'died', 'waiting', 'started'].includes(kind)) return b('Status', 'status');
+  return null;
+}
+export function replyHint(kind, fullTitle) {
+  const id = taskOf(fullTitle);
+  if (kind === 'needs-human' && id) return `\n\nReply here: ${id} <your answer>`;
+  if (kind === 'plan-ready') return '\n\nReply "go" to start now or "stop" to cancel.';
+  return '';
 }
 
 const ascii = (s) => s.replace(/[^\x20-\x7e]/g, '?');

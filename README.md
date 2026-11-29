@@ -9,7 +9,7 @@ loop-kit is a Claude Code plugin. It takes a PRD, breaks it into small tasks wit
 - **An independent reviewer** (another fresh agent) reads the diff against the acceptance criteria.
 - **Local commits only**, on a `loop/<run>` branch. `git push` is blocked; pushing stays with you.
 - **It doesn't get stuck on you.** A question parks that task, notifies your phone and the loop moves on. Three failed attempts block the task and notify you.
-- **Phone first:** push notifications (ntfy or Slack), plus a *desk*: a Claude Code Remote Control session you talk to from the Claude app ("status?", "B: use the blue one").
+- **Phone first:** push notifications (ntfy or Slack) you can reply to in the ntfy app, plus a *desk*: a Claude Code Remote Control session you talk to from the Claude app ("status?", "B: use the blue one").
 - **A live monitor** at `http://127.0.0.1:4400`, updated every second: **PRD progress** by the PRD's own sections (acceptance points done, and sections no task covers), every task's own loop (pick, implement, verify, review, commit) in one view with dependency lines between tasks, tokens per task and per run, your Claude plan usage, and buttons to answer, pause or resume a task or the whole loop, retry, skip, stop and start. Each task opens in tabs (overview, attempts, activity, tokens, conversation), and you can leave a **hint** for the next worker on that task, or hint and retry in one click. The **task map** draws the tasks the way the README's architecture diagram does: one box per task (status tag, title, its own five-step loop as dots) and arrows for "this must finish first", routed so no arrow passes behind a box; hover a task to light up its connections, or switch to the List view. A progress chart shows every task as a point on one line (done in ink, the rest in grey); hover or click a point and a live card opens over it with what that task is doing right now. **Change the order any time**: Do next (from the chart, a row or the task panel) puts a task first, together with the unfinished tasks it waits for, or drag a waiting task above another. **Stop now** stops the agent on the running task (the attempt is given back) so another task can go first. Keys: `j`/`k` move, `enter` open, `a` answer, `?` shortcuts. A watchdog tells you if the loop dies or stalls.
 
 ## What it looks like
@@ -109,6 +109,21 @@ Before you leave, open a terminal tab in the workspace and run `loop-kit desk`. 
 When only questions and blocked tasks are left, the loop **waits** (polling every 30 s) instead of exiting, so an answer from your phone resumes it. Auth or credit errors stop the loop at once without using up attempts; rate limits back off.
 
 ## Answering from your phone
+
+**Straight from the ntfy app.** Type a reply in the same topic the notifications come in, and the loop runs it and answers there (the monitor polls the topic every 10 s). Blocked tasks come with Retry / Skip buttons, the plan on hold with Start now / Don't start.
+
+| You type in ntfy | It does |
+|---|---|
+| `FE-04 show the refund line under the total` | answers FE-04's question (or saves a hint for FE-04) |
+| anything, when only one question is open | answers that question |
+| `status` | replies with the status |
+| `go` / `stop` | starts the plan on hold / stops the loop |
+| `pause` / `resume` [ID] · `retry ID` · `skip ID` · `next ID` | the same as the commands |
+| `note always use the sandbox store` | a note every future worker reads |
+
+Your topic name is the password for this, so keep it private.
+
+**Or through the desk**, a Claude Code Remote Control session, when you want to ask questions in plain language:
 
 ![Answering from the phone](docs/diagrams/phone-answer.png)
 

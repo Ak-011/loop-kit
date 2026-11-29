@@ -132,7 +132,8 @@ test('notifier sends ntfy with title and priority, and filters kinds by notifyOn
   assert.equal(sent[0].url, 'https://ntfy.sh/loopkit-abc');
   assert.equal(sent[0].init.headers.Title, '[demo] B needs your answer');
   assert.equal(sent[0].init.headers.Priority, 'high');
-  assert.equal(sent[0].init.body, 'Show refund?');
+  assert.equal(sent[0].init.body, 'Show refund?\n\nReply here: B <your answer>', 'tells the person how to answer from the ntfy app');
+  assert.match(sent[0].init.headers.Tags, /loopkit/, 'tagged, so the inbox never runs our own messages');
   assert.match(readFileSync(join(ws, '.loop', 'notifications.log'), 'utf8'), /B needs your answer/);
 });
 

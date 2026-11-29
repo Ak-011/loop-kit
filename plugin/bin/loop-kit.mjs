@@ -35,6 +35,7 @@ Workspace (one folder per PRD):
   loop-kit status [--json]
   loop-kit monitor [--port N]         live page on http://127.0.0.1:4400
   loop-kit desk [--new-window]        phone remote control (Claude Code Remote Control session)
+  loop-kit inbox                      run replies typed in the ntfy app (the monitor does this already)
 
 While it runs (from the desk or a terminal):
   loop-kit answer <ID> "<answer>"     answer a parked question
@@ -313,7 +314,16 @@ Next:
   monitor: async () => {
     const { startMonitor } = await import('../monitor/server.mjs');
     const w = ws();
-    await startMonitor(w, { port: flags.port ? Number(flags.port) : undefined });
+    await startMonitor(w, { port: flags.port ? Number(flags.port) : undefined, inbox: true });
+  },
+
+  // replies from the ntfy app, on their own (the monitor already runs this for new runs)
+  inbox: async () => {
+    const { startInbox } = await import('../lib/inbox.mjs');
+    const w = ws();
+    const stop = startInbox({ ws: w, cfg: loadProject(w), user: loadUser(), log: (m) => console.log(`[inbox] ${m}`), exitWhenIdle: true, onExit: () => process.exit(0) });
+    if (!stop) { console.log('Phone replies need the ntfy channel (loop-kit setup), and only one inbox per run can run.'); process.exit(1); }
+    console.log('Listening for replies in the ntfy app. Ctrl+C to stop.');
   },
 
   desk: () => {
