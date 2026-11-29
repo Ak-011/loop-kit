@@ -35,7 +35,7 @@ Decide which repos the PRD touches:
 - Run `loop-kit detect <path> [<path>...]` on the candidates and use its `check` and `method`. If `check` is null, read the repo's README/CLAUDE.md for its test command; if there is none, leave the repo out.
 - Write `loop.config.json`: `run`; `repos` (name → `path` relative to the workspace, `check`, `method`); `budget` (`perTaskUsd` 3, `perRunUsd` 50, unless the PRD is tiny or huge); `holdMin` 10.
 
-Ask the user only if you can't tell which repo owns part of the work ("Backend ke liye kaunsa repo: os-order ya os-checkout?"), with your recommendation.
+Ask the user only if you can't tell which repo owns part of the work ("Which repo owns the backend part: api or payments?"), with your recommendation.
 
 ## 5. Plan, deciding for them
 Read and follow `<plugin folder>/skills/plan/SKILL.md`, with one change: **don't ask the open questions; decide them.** For each point the PRD leaves open, choose the option most consistent with the PRD and the existing code. Write each one into prd.md under `## Decisions (made by Claude; change from the desk)` as one bullet: the decision, then a short reason. The loop sends these to the phone. Then write tasks.json and run `loop-kit validate` until clean.

@@ -80,8 +80,8 @@ cd ~/work/order-edit
 {
   "run": "order-edit",
   "repos": {
-    "backend":  { "path": "../os-order",   "check": "npm test",      "method": "superpowers" },
-    "frontend": { "path": "../admin-app",  "check": "npm run check", "method": "pstack" }
+    "backend":  { "path": "../api",       "check": "npm test",      "method": "superpowers" },
+    "frontend": { "path": "../web",       "check": "npm run check", "method": "pstack" }
   },
   "budget": { "perTaskUsd": 3, "perRunUsd": 50 }
 }
