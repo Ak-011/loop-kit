@@ -122,3 +122,19 @@ test('start refuses while a loop is alive', async () => {
     mon.close();
   }
 });
+
+test('the monitor probes plan usage when it is stale and no agent is running, not when fresh', async () => {
+  const { ws } = workspace([task('A')]);
+  let probes = 0;
+  const probe = async () => { probes++; return { fiveHour: { pct: 12, resetsAt: 'x' }, sevenDay: { pct: 3, resetsAt: 'y' } }; };
+  const mon = await startMonitor(ws, { port: 0, log: () => {}, exitWhenIdle: false, probeUsage: probe, usageCheckMs: 30 });
+  try {
+    await new Promise((r) => setTimeout(r, 150));
+    assert.equal(probes, 1, 'probed once, then fresh');
+    const s = await (await fetch(mon.url + '/api/state')).json();
+    assert.equal(s.usage.fiveHour.pct, 12);
+    assert.equal(s.usage.source, 'probe');
+  } finally {
+    mon.close();
+  }
+});

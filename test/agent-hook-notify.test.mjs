@@ -20,7 +20,7 @@ test('loopSettings denies git push and wires every hook event to the event logge
 
 test('claudeArgs: print mode, json output, budget, permission mode, settings, optional model', () => {
   const a = claudeArgs({ budgetUsd: 2.5, permissionMode: 'auto', model: 'opus', settings: { x: 1 } });
-  assert.deepEqual(a.slice(0, 3), ['-p', '--output-format', 'json']);
+  assert.deepEqual(a.slice(0, 4), ['-p', '--output-format', 'stream-json', '--verbose']);
   assert.equal(a[a.indexOf('--max-budget-usd') + 1], '2.5');
   assert.equal(a[a.indexOf('--permission-mode') + 1], 'auto');
   assert.equal(a[a.indexOf('--model') + 1], 'opus');
@@ -181,4 +181,21 @@ process.stdin.resume(); process.stdin.on('end', () => process.stdout.write(JSON.
   const ws = tempDir('ws-');
   const r = await runClaude({ claudeBin: fake, cwd: ws, prompt: 'x', resultPath: join(ws, 'r.json'), ws, task: { id: 'A' }, role: 'implement', attempt: 1, budgetUsd: 1, permissionMode: 'auto', timeoutMs: 20000, kitRoot: '/kit' });
   assert.deepEqual(r.tokens, { input: 10, output: 20, cacheRead: 300, cacheWrite: 40, total: 370 });
+});
+
+test('runClaude reads the plan rate limits from a stream-json rate_limit_event', async () => {
+  const bin = tempDir('bin-');
+  const fake = join(bin, 'claude');
+  const lines = [
+    { type: 'system', subtype: 'init' },
+    { type: 'rate_limit_event', rate_limit_info: { unifiedWindows: { five_hour: { utilization: 0.7, resetsAt: 1795939800 }, seven_day: { utilization: 0.09, resetsAt: 1796410800 } } } },
+    { type: 'result', is_error: false, total_cost_usd: 0.2, usage: { input_tokens: 1, output_tokens: 2 } },
+  ].map((l) => JSON.stringify(l)).join('\n');
+  writeFileSync(fake, `#!/usr/bin/env node\nprocess.stdin.resume(); process.stdin.on('end', () => process.stdout.write(${JSON.stringify(lines)}));`);
+  chmodSync(fake, 0o755);
+  const ws = tempDir('ws-');
+  const r = await runClaude({ claudeBin: fake, cwd: ws, prompt: 'x', resultPath: join(ws, 'r.json'), ws, task: { id: 'A' }, role: 'implement', attempt: 1, budgetUsd: 1, permissionMode: 'auto', timeoutMs: 20000, kitRoot: '/kit' });
+  assert.equal(r.costUsd, 0.2);
+  assert.equal(r.tokens.total, 3);
+  assert.deepEqual(r.rateLimits, { fiveHour: { pct: 70, resetsAt: '2026-11-29T08:10:00.000Z' }, sevenDay: { pct: 9, resetsAt: '2026-12-04T19:00:00.000Z' } });
 });

@@ -29,7 +29,7 @@ export function agentEnv(base, { useApiKey = false } = {}) {
 }
 
 export function claudeArgs({ budgetUsd, permissionMode, model, settings, addDirs = [] }) {
-  const args = ['-p', '--output-format', 'json', '--max-budget-usd', String(budgetUsd), '--permission-mode', permissionMode, '--settings', JSON.stringify(settings)];
+  const args = ['-p', '--output-format', 'stream-json', '--verbose', '--max-budget-usd', String(budgetUsd), '--permission-mode', permissionMode, '--settings', JSON.stringify(settings)];
   for (const d of addDirs) args.push('--add-dir', d);
   if (model) args.push('--model', model);
   return args;
@@ -49,7 +49,10 @@ export function runClaude({ claudeBin = 'claude', cwd, prompt, resultPath, ws, t
     });
     let out = '';
     let err = '';
-    child.stdout.on('data', (b) => (out += b));
+    child.stdout.on('data', (b) => {
+      out += b;
+      if (out.length > 4_000_000) out = out.slice(-2_000_000);
+    });
     child.stderr.on('data', (b) => {
       err += b;
       if (err.length > 50_000) err = err.slice(-20_000);
@@ -67,16 +70,62 @@ export function runClaude({ claudeBin = 'claude', cwd, prompt, resultPath, ws, t
       clearTimeout(timer);
       writeFileSync(logFile, out || JSON.stringify({ exitCode: code, stderr: err.slice(-4000) }));
       if (timedOut) return resolve({ costUsd: 0, error: `timed out after ${Math.max(1, Math.round(timeoutMs / 60000))} min` });
-      const parsed = lastJson(out);
+      const events = jsonLines(out);
+      const parsed = [...events].reverse().find((e) => e.type === 'result') ?? lastJson(out);
+      const rate = [...events].reverse().find((e) => e.type === 'rate_limit_event');
+      const rateLimits = rate ? parseRateLimits(rate.rate_limit_info) : null;
       const costUsd = Number(parsed?.total_cost_usd) || 0;
-      if (!parsed) return resolve({ costUsd, error: `claude exited ${code} without json output: ${err.slice(-300)}` });
+      if (!parsed) return resolve({ costUsd, rateLimits, error: `claude exited ${code} without json output: ${err.slice(-300)}` });
       const u = parsed.usage ?? {};
       const tokens = { input: u.input_tokens ?? 0, output: u.output_tokens ?? 0, cacheRead: u.cache_read_input_tokens ?? 0, cacheWrite: u.cache_creation_input_tokens ?? 0 };
       tokens.total = tokens.input + tokens.output + tokens.cacheRead + tokens.cacheWrite;
-      resolve({ costUsd, tokens, error: parsed.is_error ? String(parsed.result || parsed.subtype || 'claude reported an error').slice(0, 500) : null });
+      resolve({ costUsd, tokens, rateLimits, error: parsed.is_error ? String(parsed.result || parsed.subtype || 'claude reported an error').slice(0, 500) : null });
     });
     child.stdin.on('error', () => {});
     child.stdin.end(prompt);
+  });
+}
+
+function jsonLines(text) {
+  const out = [];
+  for (const line of text.split('\n')) {
+    const t = line.trim();
+    if (!t.startsWith('{')) continue;
+    try {
+      out.push(JSON.parse(t));
+    } catch {}
+  }
+  return out;
+}
+
+// rate_limit_event.rate_limit_info -> { fiveHour: { pct, resetsAt }, sevenDay: { pct, resetsAt } }
+export function parseRateLimits(info) {
+  const w = info?.unifiedWindows;
+  if (!w) return null;
+  const one = (x) => (x ? { pct: Math.round((x.utilization <= 1 ? x.utilization * 100 : x.utilization) * 10) / 10, resetsAt: x.resetsAt ? new Date(x.resetsAt * 1000).toISOString() : null } : null);
+  return { fiveHour: one(w.five_hour), sevenDay: one(w.seven_day) };
+}
+
+// A tiny headless call whose only purpose is to read the plan usage when no agent has run lately.
+export function probeUsage({ claudeBin = 'claude', cwd = process.cwd(), timeoutMs = 90_000 } = {}) {
+  return new Promise((resolve) => {
+    const child = spawn(claudeBin, ['-p', '--output-format', 'stream-json', '--verbose', '--model', 'haiku', '--max-budget-usd', '0.05', '--tools', ''], {
+      cwd,
+      env: agentEnv(process.env),
+      stdio: ['pipe', 'pipe', 'ignore'],
+      detached: process.platform !== 'win32',
+    });
+    let out = '';
+    child.stdout.on('data', (b) => (out += b));
+    const timer = setTimeout(() => killTree(child), timeoutMs);
+    child.on('error', () => (clearTimeout(timer), resolve(null)));
+    child.on('close', () => {
+      clearTimeout(timer);
+      const rate = jsonLines(out).reverse().find((e) => e.type === 'rate_limit_event');
+      resolve(rate ? parseRateLimits(rate.rate_limit_info) : null);
+    });
+    child.stdin.on('error', () => {});
+    child.stdin.end('Reply with: ok');
   });
 }
 

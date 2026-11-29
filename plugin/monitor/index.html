@@ -67,6 +67,12 @@
   .tag.needs-human, .tag.waiting, .tag.pending { border-color: var(--muted); color: var(--ink); background: var(--input); }
   .tag.blocked, .tag.died { border: 0.8px dashed var(--ink); color: var(--ink); }
   .tag.paused { border: 0.8px dashed var(--muted); color: var(--muted); }
+  .tag.now { border-color: var(--accent); color: var(--accent); background: var(--accent-tint); }
+  .plan-row + .plan-row { margin-top: 14px; }
+  .plan-row .meterline b { font: 400 22px/1 var(--serif); color: var(--ink); }
+  .graph { max-height: none; }
+  .grow { cursor: pointer; outline: none; }
+  .grow:focus-visible .lbl { stroke: var(--link); stroke-width: 2; }
 
   /* controls */
   .btn { font: 500 10px/1 var(--mono); letter-spacing: 0.12em; text-transform: uppercase; padding: 9px 12px; border: 1px solid var(--ink); border-radius: 4px; background: transparent; color: var(--ink); cursor: pointer; white-space: nowrap; }
@@ -118,7 +124,7 @@
   .figure { overflow: auto; border: 1px solid var(--rule); border-radius: 6px; background: var(--paper); }
   .figure svg { display: block; }
   .pipe svg { width: 100%; min-width: 900px; height: auto; }
-  .now { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-top: 12px; }
+  .now { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin: 0 0 12px; }
   .now .task { font: 600 15px/1.4 var(--sans); } .now .task .mono { font-weight: 500; margin-right: 6px; }
   .graph { max-height: 560px; }
   .gnode { cursor: pointer; outline: none; }
@@ -180,7 +186,12 @@
     </section>
 
     <div class="block">
-      <p class="eyebrow">tokens</p>
+      <p class="eyebrow">claude plan usage</p>
+      <div id="plan"></div>
+    </div>
+
+    <div class="block">
+      <p class="eyebrow">tokens this run</p>
       <div class="big" id="tokBig">–</div>
       <div class="stack" id="tokStack"></div>
       <dl class="kv" id="tokKv"></dl>
@@ -208,15 +219,12 @@
 
   <!-- ================= RIGHT: the work ================= -->
   <main class="right">
-    <section aria-label="Where the loop is">
-      <div class="sechead"><div><h2>The round</h2><p class="sub">where the loop is right now</p></div></div>
-      <div class="figure pipe" id="figure"></div>
+    <section aria-label="Every task's loop">
+      <div class="sechead"><div><h2>Task loops</h2><p class="sub" id="taskSub"></p></div>
+        <div class="legend"><span class="tag done">✓ passed</span><span class="tag now">now</span><span class="tag blocked">✕ failed</span><span class="tag needs-human">? asking</span><span class="tag paused">paused</span></div></div>
       <div class="now"><span class="task" id="nowTask"></span><span class="callout" id="nowNote"></span></div>
-    </section>
-
-    <section aria-label="Tasks and how they connect">
-      <div class="sechead"><div><h2>Tasks</h2><p class="sub" id="taskSub"></p></div><span class="sub">click a task · lines are dependencies</span></div>
       <div class="figure graph" id="graph"></div>
+      <p class="callout" style="font-size:15px;margin:10px 0 0">Each row is one task going round the loop. Lines on the left are dependencies; a task starts only when the ones it hangs from are done.</p>
     </section>
 
     <section class="detail" id="detail" hidden aria-live="polite"></section>
@@ -281,78 +289,29 @@ function toast(msg, err) {
   toastTimer = setTimeout(() => (t.hidden = true), 4500);
 }
 
-/* ---------- the round (pipeline) ---------- */
-const N = { w: 152, h: 56 };
-const STEPS = [
-  { key: 'pick', name: 'Pick next task', x: 16 }, { key: 'implement', name: 'Implement', x: 232 },
-  { key: 'verify', name: 'Verify', x: 448, gate: true }, { key: 'review', name: 'Review', x: 664, gate: true },
-  { key: 'commit', name: 'Commit', x: 880 },
-];
-const ASK = { key: 'ask', name: 'Ask human', x: 232, y: 156 };
-const Y = 40;
+/* ---------- task loops: one row per task, its own round; dependency lanes on the left ---------- */
 const MARKERS = `<defs>
   <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="var(--muted)"/></marker>
   <marker id="arrow-ink" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="var(--ink)"/></marker>
+  <marker id="arrow-faint" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="var(--rule-solid)"/></marker>
   <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="var(--accent)"/></marker></defs>`;
+const STAGES = [['pick', 'PICK'], ['implement', 'IMPLEMENT'], ['verify', 'VERIFY'], ['review', 'REVIEW'], ['commit', 'COMMIT']];
+const M = { rowH: 66, head: 36, lblW: 220, lblH: 52, cellW: 92, cellH: 36, cellGap: 24, lead: 28, lane: 11 };
 
-function focalKey(s) {
-  const L = s.loop;
-  if (!L.alive) return L.state === 'finished' ? 'commit' : null;
-  if (L.state === 'pending') return 'pick';
-  if (L.state === 'waiting') return 'ask';
-  if (L.state === 'running') return L.stage || 'pick';
-  return null;
-}
-function pnode({ key, name, x, y = Y, gate }, sub, focal, tagText) {
-  const cx = x + N.w / 2, cy = y + N.h / 2, isAsk = key === 'ask';
-  const fill = focal ? 'var(--accent-tint)' : isAsk ? 'var(--input)' : gate ? 'var(--store)' : 'var(--card)';
-  const stroke = focal ? 'var(--accent)' : isAsk ? 'var(--soft)' : gate ? 'var(--muted)' : 'var(--ink)';
-  const tag = focal ? tagText : gate ? 'GATE' : isAsk ? 'PARK' : 'STEP';
-  const tw = Math.max(32, tag.length * 7 + 12);
-  return `<rect x="${x}" y="${y}" width="${N.w}" height="${N.h}" rx="6" fill="var(--paper)"/>
-    <rect x="${x}" y="${y}" width="${N.w}" height="${N.h}" rx="6" fill="${fill}" stroke="${stroke}" stroke-width="${focal ? 1.2 : 1}"/>
-    <rect x="${x + 8}" y="${y + 6}" width="${tw}" height="12" rx="2" fill="none" stroke="${stroke}" stroke-opacity="0.5" stroke-width="0.8"/>
-    <text x="${x + 8 + tw / 2}" y="${y + 15}" fill="${stroke}" font-size="8" font-family="var(--mono)" text-anchor="middle" letter-spacing="0.08em">${tag}</text>
-    <text x="${cx}" y="${cy + 6}" fill="var(--ink)" font-size="14" font-weight="600" font-family="var(--sans)" text-anchor="middle">${esc(name)}</text>
-    <text x="${cx}" y="${cy + 21}" fill="var(--muted)" font-size="10" font-family="var(--mono)" text-anchor="middle">${esc(sub)}</text>`;
-}
-function arrowH(x1, x2, y, label, hot) {
-  const mid = (x1 + x2) / 2, w = label.length * 6 + 12;
-  return `<line x1="${x1}" y1="${y}" x2="${x2 - 2}" y2="${y}" stroke="${hot ? 'var(--accent)' : 'var(--muted)'}" stroke-width="1" ${hot ? 'stroke-dasharray="6,3" class="flow"' : ''} marker-end="url(#${hot ? 'arrow-accent' : 'arrow'})"/>
-    <rect x="${mid - w / 2}" y="${y - 22}" width="${w}" height="12" rx="2" fill="var(--paper)"/>
-    <text x="${mid}" y="${y - 13}" fill="var(--soft)" font-size="8" font-family="var(--mono)" text-anchor="middle" letter-spacing="0.06em">${label}</text>`;
-}
-function pipeline(s) {
-  const f = focalKey(s);
-  const tagText = s.loop.state === 'pending' ? 'HOLD' : !s.loop.alive && f === 'commit' ? 'DONE' : 'NOW';
-  const cur = s.tasks.find((t) => t.id === s.loop.task);
-  const subs = {
-    pick: s.loop.state === 'pending' && s.loop.holdUntil ? `starts ${hhmm(s.loop.holdUntil)}` : 'todo · deps done',
-    implement: cur && f === 'implement' ? `${cur.id} · try ${cur.attempts}` : 'fresh claude -p',
-    verify: cur && f === 'verify' ? `${cur.id} · running checks` : 'loop runs commands',
-    review: cur && f === 'review' ? `${cur.id} · reading the diff` : 'fresh reviewer agent',
-    commit: s.branch || 'loop branch',
-    ask: s.waitingOnYou.length ? `${s.waitingOnYou.length} question${s.waitingOnYou.length > 1 ? 's' : ''}` : 'park · notify',
-  };
-  let svg = `<svg viewBox="0 0 1048 232" role="img" aria-labelledby="pipe-title pipe-desc" xmlns="http://www.w3.org/2000/svg"><title id="pipe-title">One round of the loop</title><desc id="pipe-desc">Pick, implement, verify, review, commit; a question parks the task. The highlighted step is where the loop is now.</desc>${MARKERS}`;
-  svg += arrowH(STEPS[0].x + N.w, STEPS[1].x, Y + 28, 'TASK', f === 'implement');
-  [['RESULT', 1], ['PASS', 2], ['PASS', 3]].forEach(([l, i]) => (svg += arrowH(STEPS[i].x + N.w, STEPS[i + 1].x, Y + 28, l, f === STEPS[i + 1].key)));
-  const vx = ASK.x + N.w / 2, hot = f === 'ask';
-  svg += `<line x1="${vx}" y1="${Y + N.h}" x2="${vx}" y2="${ASK.y - 2}" stroke="${hot ? 'var(--accent)' : 'var(--muted)'}" ${hot ? 'stroke-dasharray="6,3" class="flow"' : ''} marker-end="url(#${hot ? 'arrow-accent' : 'arrow'})"/>
-    <rect x="${vx + 8}" y="${Y + N.h + 24}" width="72" height="12" rx="2" fill="var(--paper)"/><text x="${vx + 44}" y="${Y + N.h + 33}" fill="var(--soft)" font-size="8" font-family="var(--mono)" text-anchor="middle" letter-spacing="0.06em">QUESTION</text>`;
-  STEPS.forEach((st) => (svg += pnode(st, subs[st.key], f === st.key, tagText)));
-  svg += pnode(ASK, subs.ask, f === 'ask', 'NOW');
-  svg += `<line x1="456" y1="${Y + N.h + 12}" x2="456" y2="${Y + N.h + 44}" stroke="var(--soft)" stroke-width="0.8" stroke-dasharray="2,3"/><circle cx="456" cy="${Y + N.h + 12}" r="2" fill="var(--soft)"/>
-    <text x="468" y="${Y + N.h + 56}" fill="var(--muted)" font-size="15" font-style="italic" font-family="var(--serif)">A failed gate sends the task back with its notes;</text>
-    <text x="468" y="${Y + N.h + 76}" fill="var(--muted)" font-size="15" font-style="italic" font-family="var(--serif)">three strikes and it is blocked, and you hear about it.</text>`;
-  return svg + '</svg>';
+// orthogonal polyline with r=8 rounded corners (diagram-design connector rule 1)
+function elbow(pts) {
+  let d = `M${pts[0][0]},${pts[0][1]}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const [px, py] = pts[i - 1], [x, y] = pts[i], [nx, ny] = pts[i + 1];
+    const r = Math.min(8, Math.abs(x - px + y - py) / 2, Math.abs(nx - x + ny - y) / 2);
+    d += ` L${x - Math.sign(x - px) * r},${y - Math.sign(y - py) * r} Q${x},${y} ${x + Math.sign(nx - x) * r},${y + Math.sign(ny - y) * r}`;
+  }
+  const [lx, ly] = pts[pts.length - 1];
+  return d + ` L${lx},${ly}`;
 }
 
-/* ---------- the task graph: columns by dependency depth, orthogonal connectors ---------- */
-const G = { w: 176, h: 64, colGap: 88, rowGap: 24, pad: 20 };
-function layout(tasks) {
-  const byId = new Map(tasks.map((t) => [t.id, t]));
-  const level = new Map();
+function topoOrder(tasks) {
+  const byId = new Map(tasks.map((t) => [t.id, t])), level = new Map();
   const lv = (t, seen = new Set()) => {
     if (level.has(t.id)) return level.get(t.id);
     if (seen.has(t.id)) return 0;
@@ -362,98 +321,121 @@ function layout(tasks) {
     level.set(t.id, l);
     return l;
   };
-  tasks.forEach((t) => lv(t));
-  const cols = [];
-  tasks.forEach((t) => (cols[level.get(t.id)] ||= []).push(t));
-  const pos = new Map();
-  cols.forEach((col, c) => col.forEach((t, r) => pos.set(t.id, { x: G.pad + c * (G.w + G.colGap), y: G.pad + r * (G.h + G.rowGap) })));
-  const rows = Math.max(1, ...cols.map((c) => c.length));
-  return { pos, width: G.pad * 2 + cols.length * G.w + (cols.length - 1) * G.colGap, height: G.pad * 2 + rows * G.h + (rows - 1) * G.rowGap };
+  return tasks.map((t, i) => ({ t, i, l: lv(t) })).sort((a, b) => a.l - b.l || a.i - b.i).map((x) => x.t);
 }
-function nodeStyle(t, isCur, isSel) {
-  if (isCur) return { fill: 'var(--accent-tint)', stroke: 'var(--accent)', sw: 1.4, dash: '', text: 'var(--ink)', tag: 'NOW' };
-  if (t.paused) return { fill: 'var(--card)', stroke: 'var(--muted)', sw: 1, dash: '4,3', text: 'var(--muted)', tag: 'PAUSED' };
-  return {
-    done: { fill: 'var(--card)', stroke: 'var(--ink)', sw: 1, dash: '', text: 'var(--ink)', tag: 'DONE' },
-    doing: { fill: 'var(--card)', stroke: 'var(--ink)', sw: 1.2, dash: '', text: 'var(--ink)', tag: 'DOING' },
-    'needs-human': { fill: 'var(--input)', stroke: 'var(--muted)', sw: 1, dash: '', text: 'var(--ink)', tag: 'ASKING' },
-    blocked: { fill: 'var(--store)', stroke: 'var(--ink)', sw: 1, dash: '4,3', text: 'var(--ink)', tag: 'BLOCKED' },
-    todo: { fill: 'var(--paper)', stroke: 'var(--rule-solid)', sw: 1, dash: '', text: 'var(--muted)', tag: 'TODO' },
-    skipped: { fill: 'var(--paper)', stroke: 'var(--rule)', sw: 1, dash: '', text: 'var(--soft)', tag: 'SKIPPED' },
-  }[t.status];
-}
-// orthogonal polyline with r=8 rounded corners (diagram-design connector rule 1)
-function elbow(pts) {
-  let d = `M${pts[0][0]},${pts[0][1]}`;
-  for (let i = 1; i < pts.length - 1; i++) {
-    const [px, py] = pts[i - 1], [x, y] = pts[i], [nx, ny] = pts[i + 1];
-    const r = Math.min(8, Math.abs(x - px + y - py) / 2, Math.abs(nx - x + ny - y) / 2);
-    const ax = x - Math.sign(x - px) * r, ay = y - Math.sign(y - py) * r;
-    const bx = x + Math.sign(nx - x) * r, by = y + Math.sign(ny - y) * r;
-    d += ` L${ax},${ay} Q${x},${y} ${bx},${by}`;
+
+// What each stage of one task looks like right now
+function stagesOf(t, s) {
+  const L = s.loop, live = L.alive && L.state === 'running' && L.task === t.id;
+  const idx = (k) => STAGES.findIndex(([x]) => x === k);
+  const out = Object.fromEntries(STAGES.map(([k]) => [k, { st: 'idle', text: '' }]));
+  const upTo = (k, st) => STAGES.slice(0, idx(k)).forEach(([x]) => (out[x] = { st, text: '✓' }));
+  if (t.status === 'done') { STAGES.forEach(([k]) => (out[k] = { st: 'done', text: '✓' })); out.commit.text = t.commit || '✓'; return out; }
+  if (t.status === 'skipped') { STAGES.forEach(([k]) => (out[k] = { st: 'skip', text: '–' })); return out; }
+  if (live) {
+    const cur = L.stage || 'pick';
+    upTo(cur, 'done');
+    out[cur] = { st: 'now', text: cur === 'implement' ? `try ${t.attempts}` : cur === 'verify' ? 'checks' : cur === 'review' ? 'reading' : cur === 'commit' ? 'committing' : 'picked' };
+    return out;
   }
-  const [lx, ly] = pts[pts.length - 1];
-  return d + ` L${lx},${ly}`;
+  if (t.status === 'needs-human') { out.pick = { st: 'done', text: '✓' }; out.implement = { st: 'ask', text: '? asking' }; return out; }
+  if (t.status === 'blocked') {
+    const f = t.failedAt || 'verify';
+    upTo(f, 'done');
+    out[f] = { st: 'fail', text: `✕ ${t.attempts}x` };
+    return out;
+  }
+  if (t.attempts && t.failedAt) { out[t.failedAt] = { st: 'warn', text: `✕ try ${t.attempts}` }; out.pick = { st: 'idle', text: 'retry' }; return out; }
+  const byId = new Map(s.tasks.map((x) => [x.id, x]));
+  const waiting = (t.depends_on || []).filter((d) => !['done', 'skipped'].includes(byId.get(d)?.status));
+  out.pick.text = t.paused ? 'paused' : waiting.length ? `after ${waiting[0]}${waiting.length > 1 ? ' +' + (waiting.length - 1) : ''}` : 'next';
+  return out;
 }
-function graph(s) {
-  const { pos, width, height: baseH } = layout(s.tasks);
-  const colOf = (id) => Math.round((pos.get(id).x - G.pad) / (G.w + G.colGap));
-  let longCount = 0;
-  s.tasks.forEach((t) => (t.depends_on || []).forEach((d) => { if (pos.has(d) && colOf(t.id) - colOf(d) > 1) longCount++; }));
-  const height = baseH + (longCount ? 8 + longCount * 10 : 0);
+
+const CELL = {
+  done: { fill: 'var(--card)', stroke: 'var(--ink)', text: 'var(--ink)', dash: '' },
+  now: { fill: 'var(--accent-tint)', stroke: 'var(--accent)', text: 'var(--accent)', dash: '', sw: 1.4 },
+  fail: { fill: 'var(--store)', stroke: 'var(--ink)', text: 'var(--ink)', dash: '4,3' },
+  warn: { fill: 'var(--paper)', stroke: 'var(--muted)', text: 'var(--muted)', dash: '4,3' },
+  ask: { fill: 'var(--input)', stroke: 'var(--muted)', text: 'var(--ink)', dash: '' },
+  idle: { fill: 'var(--paper)', stroke: 'var(--rule-solid)', text: 'var(--soft)', dash: '' },
+  skip: { fill: 'var(--paper)', stroke: 'var(--rule)', text: 'var(--soft)', dash: '' },
+};
+
+function matrix(s) {
+  const rows = topoOrder(s.tasks);
+  const rowOf = new Map(rows.map((t, i) => [t.id, i]));
   const curId = s.loop.alive && s.loop.state === 'running' ? s.loop.task : null;
-  const byId = new Map(s.tasks.map((t) => [t.id, t]));
-  // fan the attach points: each edge gets its own port on each box edge
-  const outs = new Map(), ins = new Map();
-  s.tasks.forEach((t) => (t.depends_on || []).filter((d) => byId.has(d)).forEach((d) => {
-    (outs.get(d) || outs.set(d, []).get(d)).push(t.id);
-    (ins.get(t.id) || ins.set(t.id, []).get(t.id)).push(d);
-  }));
-  const port = (list, id, y) => { const k = list.indexOf(id) + 1, n = list.length; return y + Math.round((G.h * k) / (n + 1)); };
-  // every edge leaving a column gets its own vertical lane, so no two connectors share a segment
-  const laneOf = new Map(), laneCount = new Map();
-  for (const t of s.tasks) for (const d of ins.get(t.id) || []) {
-    const gx = pos.get(d).x;
-    const n = laneCount.get(gx) || 0;
-    laneOf.set(d + '>' + t.id, n);
-    laneCount.set(gx, n + 1);
-  }
-  let edges = '', nodes = '', longIdx = 0;
-  for (const t of s.tasks) {
-    const to = pos.get(t.id);
-    (ins.get(t.id) || []).forEach((d) => {
-      const from = pos.get(d), dep = byId.get(d);
-      const x1 = from.x + G.w, x2 = to.x;
-      let y1 = port(outs.get(d), t.id, from.y);
-      const y2 = port(ins.get(t.id), d, to.y);
-      if (Math.abs(y2 - y1) < 12 && y2 > from.y + 8 && y2 < from.y + G.h - 8) y1 = y2; // no tiny kinks
-      const lanes = laneCount.get(from.x), lane = laneOf.get(d + '>' + t.id);
-      const span = G.colGap - 32, midX = x1 + 16 + (lanes > 1 ? Math.round((span * lane) / (lanes - 1)) : span / 2);
-      let path;
-      if (colOf(t.id) - colOf(d) > 1) {
-        // skips a column: go down to a channel under the boxes, across, and up, so it never passes behind a box
-        const ch = baseH + 4 + (longIdx++) * 10, inX = x2 - 16 - (longIdx % 4) * 6;
-        path = elbow([[x1, y1], [midX, y1], [midX, ch], [inX, ch], [inX, y2], [x2 - 2, y2]]);
-      } else {
-        path = y1 === y2 ? `M${x1},${y1} H${x2 - 2}` : elbow([[x1, y1], [midX, y1], [midX, y2], [x2 - 2, y2]]);
+  // dependency edges, with lanes shared only by edges whose spans don't overlap
+  const edges = [];
+  rows.forEach((t) => (t.depends_on || []).forEach((d) => rowOf.has(d) && edges.push({ from: d, to: t.id, a: rowOf.get(d), b: rowOf.get(t.id) })));
+  edges.sort((x, y) => (x.b - x.a) - (y.b - y.a) || x.a - y.a);
+  const laneEnds = [];
+  edges.forEach((e) => {
+    let k = laneEnds.findIndex((end) => end < e.a);
+    if (k === -1) { k = laneEnds.length; laneEnds.push(-1); }
+    laneEnds[k] = e.b;
+    e.lane = k;
+  });
+  const gutter = 20 + Math.max(1, laneEnds.length) * M.lane;
+  const x0 = gutter + M.lblW + M.lead;
+  const width = x0 + STAGES.length * M.cellW + (STAGES.length - 1) * M.cellGap + 16;
+  const height = M.head + rows.length * M.rowH + 8;
+  const rowY = (i) => M.head + i * M.rowH;
+  // ports on each label's left edge: every endpoint gets its own point
+  const ends = new Map();
+  edges.forEach((e) => { (ends.get(e.from) || ends.set(e.from, []).get(e.from)).push(e); (ends.get(e.to) || ends.set(e.to, []).get(e.to)).push(e); });
+  const portY = (id, e) => { const list = ends.get(id); const k = list.indexOf(e) + 1; return rowY(rowOf.get(id)) + 8 + Math.round((M.lblH * k) / (list.length + 1)); };
+
+  let svg = `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="m-title" xmlns="http://www.w3.org/2000/svg"><title id="m-title">Each task's loop and how tasks depend on each other</title>${MARKERS}`;
+  // header
+  svg += `<text x="${gutter}" y="20" fill="var(--soft)" font-size="9" font-family="var(--mono)" letter-spacing="0.14em">TASK</text>`;
+  STAGES.forEach(([, name], j) => (svg += `<text x="${x0 + j * (M.cellW + M.cellGap) + M.cellW / 2}" y="20" fill="var(--soft)" font-size="9" font-family="var(--mono)" text-anchor="middle" letter-spacing="0.14em">${name}</text>`));
+  svg += `<line x1="0" y1="${M.head - 6}" x2="${width}" y2="${M.head - 6}" stroke="var(--rule-solid)" stroke-width="1"/>`;
+  // selected row band
+  if (rowOf.has(selected)) svg += `<rect x="0" y="${rowY(rowOf.get(selected)) + 2}" width="${width}" height="${M.rowH - 4}" fill="var(--store)"/>`;
+  // dependency lines (drawn before boxes)
+  edges.forEach((e) => {
+    const laneX = gutter - 14 - e.lane * M.lane;
+    const y1 = portY(e.from, e), y2 = portY(e.to, e);
+    const dep = s.tasks.find((t) => t.id === e.from);
+    const live = e.to === curId, solid = ['done', 'skipped'].includes(dep.status);
+    svg += `<path d="${elbow([[gutter, y1], [laneX, y1], [laneX, y2], [gutter - 2, y2]])}" fill="none" stroke="${live ? 'var(--accent)' : solid ? 'var(--ink)' : 'var(--rule-solid)'}" stroke-width="${live ? 1.4 : 1}" ${live ? 'stroke-dasharray="6,3" class="flow"' : solid ? '' : 'stroke-dasharray="3,3"'} marker-end="url(#${live ? 'arrow-accent' : solid ? 'arrow-ink' : 'arrow-faint'})"/>`;
+  });
+  rows.forEach((t, i) => {
+    const y = rowY(i), ly = y + 8, isCur = t.id === curId;
+    const st = stagesOf(t, s);
+    const lblStroke = isCur ? 'var(--accent)' : t.status === 'done' ? 'var(--ink)' : t.status === 'blocked' ? 'var(--ink)' : 'var(--muted)';
+    const tag = t.paused ? 'PAUSED' : isCur ? 'NOW' : { done: 'DONE', doing: 'DOING', 'needs-human': 'ASKING', blocked: 'BLOCKED', todo: 'TODO', skipped: 'SKIPPED' }[t.status];
+    const tw = tag.length * 7 + 12;
+    const sub = `${t.repo}${t.tokens?.total ? ` · ${fmt(t.tokens.total)} tok` : ''}${t.spentUsd ? ` · ${money(t.spentUsd)}` : ''}`;
+    svg += `<g class="grow" data-task="${esc(t.id)}" tabindex="0" role="button" aria-label="${esc(t.id)} ${esc(t.title)}, ${tag.toLowerCase()}" ${t.paused ? 'opacity="0.6"' : ''}>
+      <rect x="0" y="${y}" width="${width}" height="${M.rowH}" fill="transparent"/>
+      <rect x="${gutter}" y="${ly}" width="${M.lblW}" height="${M.lblH}" rx="6" fill="var(--paper)"/>
+      <rect class="lbl" x="${gutter}" y="${ly}" width="${M.lblW}" height="${M.lblH}" rx="6" fill="${isCur ? 'var(--accent-tint)' : 'var(--card)'}" stroke="${t.id === selected ? 'var(--link)' : lblStroke}" stroke-width="${t.id === selected || isCur ? 1.5 : 1}" ${t.paused || t.status === 'blocked' ? 'stroke-dasharray="4,3"' : ''}/>
+      <rect x="${gutter + 8}" y="${ly + 7}" width="${tw}" height="12" rx="2" fill="none" stroke="${lblStroke}" stroke-opacity="0.6" stroke-width="0.8"/>
+      <text x="${gutter + 8 + tw / 2}" y="${ly + 16}" fill="${lblStroke}" font-size="8" font-family="var(--mono)" text-anchor="middle" letter-spacing="0.08em">${tag}</text>
+      <text x="${gutter + M.lblW - 10}" y="${ly + 16}" fill="var(--soft)" font-size="10" font-family="var(--mono)" text-anchor="end">${esc(t.id)}</text>
+      <text x="${gutter + 10}" y="${ly + 33}" fill="${t.status === 'todo' || t.status === 'skipped' ? 'var(--muted)' : 'var(--ink)'}" font-size="13" font-weight="600" font-family="var(--sans)" ${t.status === 'skipped' ? 'text-decoration="line-through"' : ''}>${esc(clip(t.title, 26))}<title>${esc(t.title)}</title></text>
+      <text x="${gutter + 10}" y="${ly + 46}" fill="var(--muted)" font-size="9.5" font-family="var(--mono)">${esc(sub)}</text>`;
+    // the task's own loop
+    const cy = y + (M.rowH - M.cellH) / 2, mid = cy + M.cellH / 2;
+    const first = st.pick.st;
+    svg += `<line x1="${gutter + M.lblW}" y1="${mid}" x2="${x0 - 2}" y2="${mid}" stroke="${first === 'idle' || first === 'skip' ? 'var(--rule-solid)' : first === 'now' ? 'var(--accent)' : 'var(--ink)'}" ${first === 'idle' ? 'stroke-dasharray="3,3"' : ''} marker-end="url(#${first === 'now' ? 'arrow-accent' : first === 'idle' || first === 'skip' ? 'arrow-faint' : 'arrow-ink'})"/>`;
+    STAGES.forEach(([k], j) => {
+      const cx = x0 + j * (M.cellW + M.cellGap), c = st[k], sty = CELL[c.st];
+      if (j > 0) {
+        const prev = st[STAGES[j - 1][0]].st;
+        const hot = c.st === 'now', solid = prev === 'done' && c.st !== 'idle';
+        svg += `<line x1="${cx - M.cellGap}" y1="${mid}" x2="${cx - 2}" y2="${mid}" stroke="${hot ? 'var(--accent)' : solid ? 'var(--ink)' : 'var(--rule-solid)'}" stroke-width="${hot ? 1.4 : 1}" ${hot ? 'stroke-dasharray="6,3" class="flow"' : solid ? '' : 'stroke-dasharray="3,3"'} marker-end="url(#${hot ? 'arrow-accent' : solid ? 'arrow-ink' : 'arrow-faint'})"/>`;
       }
-      const live = t.id === curId, solid = dep.status === 'done' || dep.status === 'skipped';
-      edges += `<path d="${path}" fill="none" stroke="${live ? 'var(--accent)' : solid ? 'var(--ink)' : 'var(--rule-solid)'}" stroke-width="${live ? 1.4 : 1}" ${live ? 'stroke-dasharray="6,3" class="flow"' : solid ? '' : 'stroke-dasharray="3,3"'} marker-end="url(#${live ? 'arrow-accent' : solid ? 'arrow-ink' : 'arrow'})"/>`;
+      svg += `<rect x="${cx}" y="${cy}" width="${M.cellW}" height="${M.cellH}" rx="6" fill="var(--paper)"/>
+        <rect x="${cx}" y="${cy}" width="${M.cellW}" height="${M.cellH}" rx="6" fill="${sty.fill}" stroke="${sty.stroke}" stroke-width="${sty.sw || 1}" ${sty.dash ? `stroke-dasharray="${sty.dash}"` : ''}/>
+        <text x="${cx + M.cellW / 2}" y="${mid + 4}" fill="${sty.text}" font-size="${c.st === 'done' && c.text === '✓' ? 13 : 10.5}" font-family="var(--mono)" text-anchor="middle">${esc(clip(c.text, 11))}</text>`;
     });
-    const st = nodeStyle(t, t.id === curId, t.id === selected);
-    const tw = st.tag.length * 7 + 12;
-    const sub = `${t.repo}${t.attempts ? ` · ${t.attempts}x` : ''}${t.tokens?.total ? ` · ${fmt(t.tokens.total)} tok` : ''}`;
-    nodes += `<g class="gnode" data-task="${esc(t.id)}" tabindex="0" role="button" aria-label="${esc(t.id)} ${esc(t.title)}, ${st.tag.toLowerCase()}">
-      ${t.id === selected ? `<rect x="${to.x - 4}" y="${to.y - 4}" width="${G.w + 8}" height="${G.h + 8}" rx="8" fill="none" stroke="var(--link)" stroke-width="1.5"/>` : ''}
-      <rect x="${to.x}" y="${to.y}" width="${G.w}" height="${G.h}" rx="6" fill="var(--paper)"/>
-      <rect class="box" x="${to.x}" y="${to.y}" width="${G.w}" height="${G.h}" rx="6" fill="${st.fill}" stroke="${st.stroke}" stroke-width="${st.sw}" ${st.dash ? `stroke-dasharray="${st.dash}"` : ''}/>
-      <rect x="${to.x + 8}" y="${to.y + 7}" width="${tw}" height="12" rx="2" fill="none" stroke="${st.stroke}" stroke-opacity="0.6" stroke-width="0.8"/>
-      <text x="${to.x + 8 + tw / 2}" y="${to.y + 16}" fill="${st.stroke}" font-size="8" font-family="var(--mono)" text-anchor="middle" letter-spacing="0.08em">${st.tag}</text>
-      <text x="${to.x + G.w - 10}" y="${to.y + 16}" fill="var(--soft)" font-size="10" font-family="var(--mono)" text-anchor="end">${esc(t.id)}</text>
-      <text x="${to.x + 10}" y="${to.y + 38}" fill="${st.text}" font-size="13" font-weight="600" font-family="var(--sans)" ${t.status === 'skipped' ? 'text-decoration="line-through"' : ''}>${esc(clip(t.title, 23))}<title>${esc(t.title)}</title></text>
-      <text x="${to.x + 10}" y="${to.y + 54}" fill="var(--muted)" font-size="10" font-family="var(--mono)">${esc(sub)}</text></g>`;
-  }
-  return `<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-labelledby="g-title" xmlns="http://www.w3.org/2000/svg"><title id="g-title">Task dependency graph</title>${MARKERS}${edges}${nodes}</svg>`;
+    svg += '</g>';
+  });
+  return svg + '</svg>';
 }
 
 /* ---------- render ---------- */
@@ -510,6 +492,16 @@ function render() {
     $('tokBudget').innerHTML = `<div class="meter${pct > 80 ? ' hot' : ''}"><span style="width:${pct}%"></span></div><div class="meterline"><span>${fmt(left)} left</span><span>of ${fmt(s.budget.tokens)}</span></div>`;
   } else $('tokBudget').innerHTML = '<div class="hint">no token cap set (budget.tokens in loop.config.json)</div>';
 
+  // claude plan usage (agents report it; the monitor asks every usageProbeMin when idle)
+  const U = s.usage;
+  const win = (label, w) => {
+    if (!w) return '';
+    const reset = w.resetsAt ? new Date(w.resetsAt).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit', hour12: false }) : '–';
+    return `<div class="plan-row"><div class="meterline"><span>${label}</span><b>${Math.round(w.pct)}%</b></div><div class="meter${w.pct >= 80 ? ' hot' : ''}"><span style="width:${Math.min(100, w.pct)}%"></span></div><div class="meterline"><span>resets</span><span>${reset}</span></div></div>`;
+  };
+  $('plan').innerHTML = U ? win('5-hour session', U.fiveHour) + win('weekly', U.sevenDay) + `<div class="hint">updated ${span(secs(U.at))} ago · ${U.source === 'probe' ? 'checked by the monitor' : 'from the last agent call'} · refreshes every 10 min</div>`
+    : '<div class="hint">Shows up after the first agent call, or within 10 minutes (Claude subscription only).</div>';
+
   // budget
   const pct = Math.min(100, ((s.spentUsd || 0) / (s.budget.perRunUsd || 1)) * 100);
   $('spendText').textContent = `${money(s.spentUsd)} of $${s.budget.perRunUsd}`;
@@ -525,7 +517,6 @@ function render() {
   $('leftfoot').innerHTML = `branch ${esc(s.branch || '–')}<br>repos ${esc(s.repos.join(', '))}`;
 
   // right: pipeline, graph, detail
-  $('figure').innerHTML = pipeline(s);
   const cur = s.tasks.find((t) => t.id === L.task);
   let t1 = 'Not running', t2 = L.state === 'stopped' ? 'Stopped. Start it again from the left.' : '';
   if (L.state === 'pending') [t1, t2] = ['Plan on hold', `Starts by itself at ${hhmm(L.holdUntil)} unless you stop or change it.`];
@@ -540,7 +531,7 @@ function render() {
 
   if (!userPicked || !s.tasks.some((t) => t.id === selected)) selected = (cur && alive ? cur.id : null) || s.waitingOnYou[0]?.id || s.tasks.find((t) => t.status === 'blocked')?.id || null;
   $('taskSub').textContent = `${c.total} tasks · ${c.done} done · ${c['needs-human']} asking · ${c.blocked} blocked${c.paused ? ` · ${c.paused} paused` : ''}`;
-  $('graph').innerHTML = graph(s);
+  $('graph').innerHTML = matrix(s);
   renderDetail(s);
   renderActivity(s);
   tick();
@@ -605,11 +596,11 @@ document.addEventListener('input', (e) => { if (e.target.dataset.draft) drafts[e
 document.addEventListener('change', (e) => { if (e.target.id === 'onlySel') { onlySelected = e.target.checked; renderActivity(state); } });
 function pick(id) { selected = id; userPicked = true; render(); $('detail').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
 document.addEventListener('keydown', (e) => {
-  const g = e.target.closest?.('.gnode');
+  const g = e.target.closest?.('.grow');
   if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(g.dataset.task); }
 });
 document.addEventListener('click', async (e) => {
-  const g = e.target.closest('.gnode');
+  const g = e.target.closest('.grow');
   if (g) return pick(g.dataset.task);
   const tb = e.target.closest('.tab');
   if (tb) { tab = tb.dataset.tab; return renderActivity(state); }

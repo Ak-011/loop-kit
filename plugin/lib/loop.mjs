@@ -24,7 +24,9 @@ export async function runLoop({ ws, cfg, deps, pollMs = 30_000, once = false, ba
     ...deps,
     runAgent: async (args) => {
       beat({ task: args.task.id, role: args.role, stage: args.role });
-      return deps.runAgent(args);
+      const r = await deps.runAgent(args);
+      if (r?.rateLimits) writeJsonAtomic(p.usage, { ...r.rateLimits, at: deps.now(), source: 'agent' });
+      return r;
     },
     // the monitor's pipeline shows which gate a task is in
     runShell: async (cmd, opts) => {

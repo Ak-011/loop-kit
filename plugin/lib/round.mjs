@@ -166,6 +166,7 @@ async function fail(ctx, reason) {
   await updateTasks(ws, (d) => {
     const t = byId(d, task.id);
     t.notes = trimNotes(`${t.notes ?? ''}\n[attempt ${attempt}] ${reason}`);
+    t.failedAt = /^verify/.test(reason) ? 'verify' : /^review/.test(reason) ? 'review' : /^commit/.test(reason) ? 'commit' : 'implement';
     if (t.attempts >= cfg.maxAttempts) {
       blocked = true;
       t.status = 'blocked';

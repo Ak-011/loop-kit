@@ -5,7 +5,9 @@ import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { readFileSync, statSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { buildState, watchdog, monitorShouldExit } from '../lib/monitor-state.mjs';
+import { buildState, watchdog, monitorShouldExit, readUsage } from '../lib/monitor-state.mjs';
+import { probeUsage as realProbe } from '../lib/agent.mjs';
+import { writeJsonAtomic } from '../lib/workspace.mjs';
 import { paths, loadProject, loadUser } from '../lib/workspace.mjs';
 import { makeNotifier } from '../lib/notify.mjs';
 import { answerTask, addNote, skipTask, retryTask, requestStop, approve, heartbeat, pidAlive, pauseLoop, resumeLoop, pauseTask, resumeTask } from '../lib/commands.mjs';
@@ -17,7 +19,7 @@ const CLI = join(dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'loop-kit
 
 function signature(ws) {
   const p = paths(ws);
-  return [p.tasks, p.events, p.heartbeat, p.checks, p.notifications, p.pause, p.stop]
+  return [p.tasks, p.events, p.heartbeat, p.checks, p.notifications, p.pause, p.stop, p.usage]
     .map((f) => {
       try {
         const s = statSync(f);
@@ -29,7 +31,7 @@ function signature(ws) {
     .join('|');
 }
 
-export function startMonitor(ws, { port, host = '127.0.0.1', log = console.log, exitWhenIdle = true } = {}) {
+export function startMonitor(ws, { port, host = '127.0.0.1', log = console.log, exitWhenIdle = true, probeUsage = realProbe, usageCheckMs = 60_000 } = {}) {
   const cfg = loadProject(ws);
   const notify = makeNotifier({ user: loadUser(), cfg, ws });
   const listenPort = port ?? cfg.monitorPort;
@@ -176,6 +178,23 @@ export function startMonitor(ws, { port, host = '127.0.0.1', log = console.log, 
     }
   }, 15_000);
 
+  // Plan usage: agents report it with every call; when none ran for usageProbeMin, ask with one tiny call.
+  let probing = false;
+  const usageTimer = setInterval(async () => {
+    if (!cfg.usageProbeMin || probing || !probeUsage) return;
+    const u = readUsage(ws);
+    if (u?.at && Date.now() - Date.parse(u.at) < cfg.usageProbeMin * 60_000) return;
+    const hb = heartbeat(ws);
+    if (hb && pidAlive(hb.pid) && hb.state === 'running') return;
+    probing = true;
+    try {
+      const r = await probeUsage({ cwd: ws });
+      if (r) writeJsonAtomic(paths(ws).usage, { ...r, at: new Date().toISOString(), source: 'probe' });
+    } finally {
+      probing = false;
+    }
+  }, usageCheckMs);
+
   return new Promise((resolve, reject) => {
     server.on('error', reject);
     server.listen(listenPort, host, () => {
@@ -188,6 +207,7 @@ export function startMonitor(ws, { port, host = '127.0.0.1', log = console.log, 
         close: () => {
           clearInterval(pump);
           clearInterval(dog);
+          clearInterval(usageTimer);
           for (const c of clients) c.end();
           server.closeAllConnections?.();
           server.close();

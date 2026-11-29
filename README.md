@@ -10,7 +10,7 @@ loop-kit is a Claude Code plugin. It takes a PRD, breaks it into small tasks wit
 - **Local commits only**, on a `loop/<run>` branch. `git push` is blocked; pushing stays with you.
 - **It doesn't get stuck on you.** A question parks that task, notifies your phone and the loop moves on. Three failed attempts block the task and notify you.
 - **Phone first:** push notifications (ntfy or Slack), plus a *desk*: a Claude Code Remote Control session you talk to from the Claude app ("status?", "B: use the blue one").
-- **A live monitor** at `http://127.0.0.1:4400` that updates every second from hook events, with a watchdog that tells you if the loop dies or stalls.
+- **A live monitor** at `http://127.0.0.1:4400`, updated every second: every task's own loop (pick, implement, verify, review, commit) in one view with dependency lines between tasks, tokens per task and per run, your Claude plan usage, and buttons to answer, pause or resume a task or the whole loop, retry, skip, stop and start. A watchdog tells you if the loop dies or stalls.
 
 ![How the pieces talk](docs/diagrams/architecture.png)
 
@@ -126,6 +126,8 @@ loop-kit answer <ID> "<answer>" | note "<text>" | skip <ID> | retry <ID> | appro
 | `agentTimeoutMin` / `verifyTimeoutMin` | 45 / 20 | kill limits |
 | `pollSec`, `backoffSec`, `stallMin` | 30, 120, 10 | waiting poll, rate-limit backoff, watchdog stall alarm |
 | `holdMin` | 10 | default hold for `start --hold` (plan on the phone first, silence = go) |
+| `budget.tokens` | none | optional token cap for the run; the loop stops when it is reached |
+| `usageProbeMin` | 10 | the monitor shows your Claude plan usage (5-hour and weekly). Agents report it with every call; when none ran for this many minutes the monitor checks with one tiny haiku call. `0` turns the check off |
 | `preflight` | `[]` | extra commands that must pass before start (for example a token check) |
 | `notifyOn` | plan-ready, needs-human, blocked, waiting, finished, stopped, stalled, died, started | which events reach your phone |
 | `monitorPort` | 4400 | local monitor port |

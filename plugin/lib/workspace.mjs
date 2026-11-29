@@ -22,6 +22,7 @@ export function paths(ws) {
     stop: join(state, 'STOP'),
     approve: join(state, 'APPROVE'),
     pause: join(state, 'PAUSE'),
+    usage: join(state, 'usage.json'),
     lock: join(state, 'lock'),
     heartbeat: join(state, 'loop.json'),
   };
@@ -42,6 +43,7 @@ export const DEFAULTS = {
   backoffSec: 120,
   maxBackoffs: 10,
   useApiKey: false,
+  usageProbeMin: 10,
   holdMin: 10,
   notifyOn: ['plan-ready', 'needs-human', 'blocked', 'waiting', 'finished', 'stopped', 'stalled', 'died', 'started'],
 };

@@ -1,5 +1,5 @@
 // What the monitor page shows, built only from files. No LLM involved.
-import { openSync, readSync, closeSync, fstatSync, existsSync } from 'node:fs';
+import { openSync, readSync, closeSync, fstatSync, existsSync, readFileSync } from 'node:fs';
 import { paths, readTasks, loadProject } from './workspace.mjs';
 import { counts } from './tasks.mjs';
 import { heartbeat, pidAlive } from './commands.mjs';
@@ -39,6 +39,14 @@ const parse = (lines) =>
     })
     .filter(Boolean);
 
+export function readUsage(ws) {
+  try {
+    return JSON.parse(readFileSync(paths(ws).usage, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
 export function buildState(ws, { events = 120 } = {}) {
   const p = paths(ws);
   const cfg = loadProject(ws);
@@ -54,8 +62,10 @@ export function buildState(ws, { events = 120 } = {}) {
     spentUsd: doc.spentUsd ?? 0,
     tokens: doc.tokens ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
     paused: existsSync(paths(ws).pause),
+    usage: readUsage(ws),
     budget: cfg.budget,
-    tasks: doc.tasks.map(({ id, repo, title, status, attempts, question, blockedReason, spentUsd, commit, depends_on, acceptance, verify, notes, details, summary, paused, tokens, tokensByRole }) => ({
+    tasks: doc.tasks.map(({ id, repo, title, status, attempts, question, blockedReason, spentUsd, commit, depends_on, acceptance, verify, notes, details, summary, paused, tokens, tokensByRole, failedAt }) => ({
+      failedAt: failedAt ?? null,
       paused: !!paused,
       tokens: tokens ?? null,
       tokensByRole: tokensByRole ?? null,

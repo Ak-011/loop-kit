@@ -191,3 +191,15 @@ test('pauseTask and resumeTask', async () => {
   await resumeTask(ws, 'A');
   assert.equal(readTasks(ws).tasks[0].paused, undefined);
 });
+
+test('plan rate limits reported by an agent call land in .loop/usage.json', async () => {
+  const { ws } = workspace([task('A')]);
+  const { d } = deps();
+  const inner = d.runAgent;
+  d.runAgent = async (a) => ({ ...(await inner(a)), rateLimits: { fiveHour: { pct: 70, resetsAt: 'x' }, sevenDay: { pct: 9, resetsAt: 'y' } } });
+  await runLoop({ ws, cfg: loadProject(ws), deps: d, pollMs: 10 });
+  const u = JSON.parse(readFileSync(join(paths(ws).state, 'usage.json'), 'utf8'));
+  assert.equal(u.fiveHour.pct, 70);
+  assert.equal(u.source, 'agent');
+  assert.ok(u.at);
+});

@@ -201,3 +201,18 @@ test('tokens from each agent call add up per task and per run; a token budget st
   assert.equal(r.state, 'budget');
   assert.match(r.message, /token budget/);
 });
+
+test('a failure records which gate failed', async () => {
+  const { ws } = workspace([task('A'), task('B')]);
+  const { deps } = fakeDeps({ implement: 'nothing' });
+  await round(ws, deps);
+  assert.equal(readTasks(ws).tasks[0].failedAt, 'verify');
+  const d2 = fakeDeps({ review: 'fail' });
+  await updateTasksForTest(ws);
+  await round(ws, d2.deps);
+  assert.equal(readTasks(ws).tasks[1].failedAt, 'review');
+});
+async function updateTasksForTest(ws) {
+  const { updateTasks } = await import('../plugin/lib/workspace.mjs');
+  await updateTasks(ws, (doc) => { doc.tasks[0].status = 'skipped'; });
+}
