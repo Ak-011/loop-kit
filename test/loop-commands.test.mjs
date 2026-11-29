@@ -118,3 +118,40 @@ test('the heartbeat round counter counts rounds, not waiting polls', async () =>
   await loop;
   assert.equal(JSON.parse(readFileSync(paths(ws).heartbeat, 'utf8')).round, 1);
 });
+
+test('hold window: the loop announces the plan, waits, then starts by itself', async () => {
+  const { ws } = workspace([task('A')]);
+  const { d, notes } = deps();
+  const started = Date.now();
+  const end = await runLoop({ ws, cfg: loadProject(ws), deps: d, pollMs: 10, holdMs: 300 });
+  assert.equal(end.state, 'done');
+  assert.ok(Date.now() - started >= 300, 'waited for the hold');
+  const kinds = notes.map((n) => n.kind);
+  assert.ok(kinds.indexOf('plan-ready') < kinds.indexOf('started'), 'plan-ready comes before started');
+  assert.match(notes.find((n) => n.kind === 'plan-ready').message, /1 task/);
+});
+
+test('hold window: approve starts at once, stop cancels', async () => {
+  const { approve } = await import('../plugin/lib/commands.mjs');
+  {
+    const { ws } = workspace([task('A')]);
+    const { d } = deps();
+    const t0 = Date.now();
+    const loop = runLoop({ ws, cfg: loadProject(ws), deps: d, pollMs: 10, holdMs: 60_000 });
+    await new Promise((r) => setTimeout(r, 50));
+    assert.equal(JSON.parse(readFileSync(paths(ws).heartbeat, 'utf8')).state, 'pending');
+    approve(ws);
+    assert.equal((await loop).state, 'done');
+    assert.ok(Date.now() - t0 < 5000);
+  }
+  {
+    const { ws } = workspace([task('A')]);
+    const { d } = deps();
+    const loop = runLoop({ ws, cfg: loadProject(ws), deps: d, pollMs: 10, holdMs: 60_000 });
+    await new Promise((r) => setTimeout(r, 50));
+    requestStop(ws);
+    const end = await loop;
+    assert.equal(end.state, 'stopped');
+    assert.equal(readTasks(ws).tasks[0].status, 'todo', 'nothing ran');
+  }
+});

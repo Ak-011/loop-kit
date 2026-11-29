@@ -1,12 +1,13 @@
 // The outer loop: rounds until everything is done, waiting (not exiting) while only
 // questions and blocked tasks are left, so an answer from the phone resumes work.
-import { paths, updateTasks, writeJsonAtomic, readTasks } from './workspace.mjs';
+import { existsSync, rmSync } from 'node:fs';
+import { paths, updateTasks, writeJsonAtomic, readTasks, readText } from './workspace.mjs';
 import { recoverDoing, counts } from './tasks.mjs';
 import { runRound } from './round.mjs';
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export async function runLoop({ ws, cfg, deps, pollMs = 30_000, once = false, backoffMs = (cfg.backoffSec ?? 120) * 1000 }) {
+export async function runLoop({ ws, cfg, deps, pollMs = 30_000, once = false, backoffMs = (cfg.backoffSec ?? 120) * 1000, holdMs = 0 }) {
   const p = paths(ws);
   await updateTasks(ws, (d) => recoverDoing(d));
 
@@ -26,6 +27,28 @@ export async function runLoop({ ws, cfg, deps, pollMs = 30_000, once = false, ba
       return deps.runAgent(args);
     },
   };
+
+  const finishEarly = async (state, kind, title, message) => {
+    beat({ state, task: null, role: null });
+    clearInterval(timer);
+    await deps.notify({ kind, title, message });
+    return { state, message };
+  };
+
+  // Hold window: announce the plan to the phone; silence means yes.
+  if (holdMs > 0) {
+    rmSync(p.approve, { force: true });
+    const holdUntil = new Date(Date.now() + holdMs).toISOString();
+    beat({ state: 'pending', holdUntil });
+    await deps.notify({ kind: 'plan-ready', title: 'plan ready', message: planSummary(ws, cfg, holdUntil) });
+    while (Date.now() < Date.parse(holdUntil) && !existsSync(p.approve)) {
+      if (existsSync(p.stop)) return finishEarly('stopped', 'stopped', 'plan cancelled', 'Stopped during the hold window; nothing ran.');
+      await sleep(Math.min(pollMs, 1000));
+    }
+    rmSync(p.approve, { force: true });
+    if (existsSync(p.stop)) return finishEarly('stopped', 'stopped', 'plan cancelled', 'Stopped during the hold window; nothing ran.');
+    beat({ state: 'running', holdUntil: null });
+  }
 
   const c = counts(readTasks(ws));
   await deps.notify({ kind: 'started', title: 'loop started', message: `${c.done}/${c.total} done, ${c.todo} to do` });
@@ -81,4 +104,18 @@ export async function runLoop({ ws, cfg, deps, pollMs = 30_000, once = false, ba
   } finally {
     clearInterval(timer);
   }
+}
+
+function planSummary(ws, cfg, holdUntil) {
+  const doc = readTasks(ws);
+  const todo = doc.tasks.filter((t) => t.status === 'todo');
+  const repos = [...new Set(todo.map((t) => t.repo))].join(', ');
+  const at = new Date(holdUntil).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+  const prd = readText(paths(ws).prd);
+  const m = prd.match(/## Decisions[^\n]*\n([\s\S]*?)(?=\n## |$)/);
+  const decisions = m ? m[1].split('\n').filter((l) => /^\s*[-*]/.test(l)).map((l) => l.replace(/^\s*[-*]\s*/, '')) : [];
+  const lines = [`${todo.length} task(s) in ${repos || '-'}. Starts ${at} unless you stop or change it from the desk.`];
+  if (decisions.length) lines.push(`${decisions.length} decision(s) made for you:`, ...decisions.slice(0, 3).map((d) => `- ${d.slice(0, 120)}`));
+  if (decisions.length > 3) lines.push(`(+${decisions.length - 3} more in prd.md)`);
+  return lines.join('\n');
 }

@@ -51,6 +51,11 @@ export function requestStop(ws) {
   writeFileSync(paths(ws).stop, now());
 }
 
+export function approve(ws) {
+  mkdirSync(paths(ws).state, { recursive: true });
+  writeFileSync(paths(ws).approve, now());
+}
+
 export function heartbeat(ws) {
   try {
     return readJson(paths(ws).heartbeat);
@@ -74,7 +79,8 @@ export function statusText(ws) {
   const c = counts(doc);
   const hb = heartbeat(ws);
   const alive = hb && pidAlive(hb.pid) && !['finished', 'stopped'].includes(hb.state);
-  const loopLine = alive ? `loop: ${hb.state}${hb.task ? ` ${hb.task} (${hb.role})` : ''}, round ${hb.round}` : `loop: not running${hb ? ` (last: ${hb.state})` : ''}`;
+  const holdNote = alive && hb.state === 'pending' && hb.holdUntil ? ` (plan on hold, starts ${new Date(hb.holdUntil).toLocaleTimeString([], { hour12: false })} unless stopped; \`loop-kit approve\` starts now)` : '';
+  const loopLine = alive ? `loop: ${hb.state}${hb.task ? ` ${hb.task} (${hb.role})` : ''}, round ${hb.round}${holdNote}` : `loop: not running${hb ? ` (last: ${hb.state})` : ''}`;
   const lines = [`${c.done}/${c.total} done · $${(doc.spentUsd ?? 0).toFixed(2)} spent · ${loopLine}`];
   const group = (status, label, fmt) => {
     const ts = doc.tasks.filter((t) => t.status === status);

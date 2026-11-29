@@ -77,7 +77,7 @@ export function buildState(ws, { events = 120 } = {}) {
 // Returns 'died' | 'stalled' | null. Alerts are de-duplicated by the caller.
 export function watchdog(state, { now = Date.now(), stallMin = 10 } = {}) {
   const { loop } = state;
-  const active = loop.state === 'running' || loop.state === 'waiting';
+  const active = ['running', 'waiting', 'pending'].includes(loop.state);
   if (active && !loop.alive) return 'died';
   if (loop.state === 'running' && loop.alive) {
     const last = Math.max(Date.parse(state.lastEventAt ?? 0) || 0, Date.parse(loop.startedAt ?? 0) || 0);
@@ -90,7 +90,7 @@ export function watchdog(state, { now = Date.now(), stallMin = 10 } = {}) {
 // finished runs don't leave servers behind.
 export function monitorShouldExit(state, { now = Date.now(), idleMin = 30 } = {}) {
   const { loop } = state;
-  if (loop.alive && (loop.state === 'running' || loop.state === 'waiting')) return false;
+  if (loop.alive && ['running', 'waiting', 'pending'].includes(loop.state)) return false;
   const since = Date.parse(loop.beatAt ?? 0) || 0;
   return since > 0 && now - since > idleMin * 60_000;
 }

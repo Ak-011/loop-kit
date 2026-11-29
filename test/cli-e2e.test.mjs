@@ -99,3 +99,24 @@ test('answer for a task that did not ask fails with a clear message', () => {
   assert.equal(r.status, 1);
   assert.match(r.stderr, /A is todo, not waiting for an answer/);
 });
+
+test('start --hold announces the plan and approve starts it early', async () => {
+  const { ws, env, run } = setup(['A']);
+  const child = spawn(process.execPath, [CLI, 'start', '--skip-checks', '--no-monitor', '--hold', '5', '--ws', ws], { env });
+  let out = '';
+  child.stdout.on('data', (d) => (out += d));
+  child.stderr.on('data', (d) => (out += d));
+  for (let i = 0; i < 200 && !/plan-ready/.test(out); i++) await new Promise((r) => setTimeout(r, 50));
+  assert.match(out, /plan-ready: plan ready · 1 task\(s\) in app/);
+  assert.match(run('status').stdout, /pending.*plan on hold/);
+  assert.equal(run('approve').status, 0);
+  await new Promise((resolve) => child.on('exit', resolve));
+  assert.match(out, /loop ended: done/);
+});
+
+test('approve refuses when no plan is on hold', () => {
+  const { run } = setup(['A']);
+  const r = run('approve');
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /not holding a plan/);
+});

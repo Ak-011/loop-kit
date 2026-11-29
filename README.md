@@ -31,7 +31,19 @@ Then, in Claude Code:
 
 Setup asks how to reach you (ntfy is recommended: free, two minutes), sends a test notification, installs the `loop-kit` command into `~/.local/bin`, and runs `loop-kit doctor`.
 
-## Use it
+## Zero-command mode: just hand over the PRD
+
+In Claude Code, from one of the repos the PRD touches:
+
+```
+/loop-kit:go  <paste the PRD, or a file path, or a link>
+```
+
+Claude does the rest: sets up phone notifications the first time (you install the ntfy app and subscribe to the topic it shows), creates the workspace, finds the repos and their test commands (`loop-kit detect`), plans the tasks and decides the PRD's open points itself (they're listed in `prd.md` under "Decisions"). Then it starts the loop with a **10-minute hold**: the plan and those decisions arrive on your phone, and if you say nothing, the loop starts by itself. The desk opens in its own terminal window, so you can stop or change things from the Claude app on your phone.
+
+That's the whole job for the person with the PRD: hand it over, install ntfy, and react on the phone if they want to.
+
+## Use it step by step
 
 ```sh
 loop-kit init ~/work/order-edit        # one folder per PRD
@@ -87,15 +99,16 @@ When only questions and blocked tasks are left, the loop **waits** (polling ever
 | "always use the sandbox store" | `loop-kit note "..."` (every future worker reads it) |
 | "BE-09 is not needed" | `loop-kit skip BE-09` |
 | "try BE-07 again" | `loop-kit retry BE-07` |
-| "stop" | `loop-kit stop` |
+| "go" / "theek hai" (while the plan is on hold) | `loop-kit approve` |
+| "stop" | `loop-kit stop` (during the hold this cancels the plan) |
 
 ## Commands
 
 ```
 loop-kit setup | doctor [--checks]
-loop-kit init [dir] | validate | start [--background] [--once] | status [--json]
-loop-kit monitor | desk
-loop-kit answer <ID> "<answer>" | note "<text>" | skip <ID> | retry <ID> | stop | notify-test
+loop-kit init [dir] | detect <repo...> | validate | start [--background] [--hold <min>] [--once] | status [--json]
+loop-kit monitor | desk [--new-window]
+loop-kit answer <ID> "<answer>" | note "<text>" | skip <ID> | retry <ID> | approve | stop | notify-test
 ```
 
 ## Configuration (`loop.config.json`)
@@ -112,8 +125,9 @@ loop-kit answer <ID> "<answer>" | note "<text>" | skip <ID> | retry <ID> | stop 
 | `useApiKey` | `false` | agents use your logged-in subscription; `true` keeps `ANTHROPIC_API_KEY` |
 | `agentTimeoutMin` / `verifyTimeoutMin` | 45 / 20 | kill limits |
 | `pollSec`, `backoffSec`, `stallMin` | 30, 120, 10 | waiting poll, rate-limit backoff, watchdog stall alarm |
+| `holdMin` | 10 | default hold for `start --hold` (plan on the phone first, silence = go) |
 | `preflight` | `[]` | extra commands that must pass before start (for example a token check) |
-| `notifyOn` | needs-human, blocked, waiting, finished, stopped, stalled, died, started | which events reach your phone |
+| `notifyOn` | plan-ready, needs-human, blocked, waiting, finished, stopped, stalled, died, started | which events reach your phone |
 | `monitorPort` | 4400 | local monitor port |
 
 Your notifier lives in `~/.config/loop-kit/config.json` (owner-only), never in a repo.

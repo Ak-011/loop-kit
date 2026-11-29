@@ -20,6 +20,7 @@ export function paths(ws) {
     results: join(state, 'results'),
     logs: join(state, 'logs'),
     stop: join(state, 'STOP'),
+    approve: join(state, 'APPROVE'),
     lock: join(state, 'lock'),
     heartbeat: join(state, 'loop.json'),
   };
@@ -40,7 +41,8 @@ export const DEFAULTS = {
   backoffSec: 120,
   maxBackoffs: 10,
   useApiKey: false,
-  notifyOn: ['needs-human', 'blocked', 'waiting', 'finished', 'stopped', 'stalled', 'died', 'started'],
+  holdMin: 10,
+  notifyOn: ['plan-ready', 'needs-human', 'blocked', 'waiting', 'finished', 'stopped', 'stalled', 'died', 'started'],
 };
 
 export function readJson(file) {

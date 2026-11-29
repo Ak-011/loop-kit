@@ -44,4 +44,4 @@ Use `loop-kit` if it is on PATH. Otherwise: `node "$(ls -dt ~/.claude/plugins/ca
    - **Order** the array in the order you would build it.
    - Nothing outside the PRD. Integration on a deployed environment is the human's step after the loop; don't plan tasks that need a deploy.
 6. **Validate:** run `loop-kit validate` and fix every error.
-7. **Show the plan** to the user as a short table (id, repo, title, depends on) plus the decisions you recorded, and ask for approval or edits. Don't start the loop; the user runs `/loop-kit:start` (or `loop-kit start`) when happy.
+7. **Show the plan** (skip this when /loop-kit:go called you: it announces the plan on the phone with a hold instead) to the user as a short table (id, repo, title, depends on) plus the decisions you recorded, and ask for approval or edits. Don't start the loop; the user runs `/loop-kit:start` (or `loop-kit start`) when happy.

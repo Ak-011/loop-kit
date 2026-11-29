@@ -9,7 +9,7 @@
   "plugins": [
     {
       "name": "loop-kit",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "source": "./plugin",
       "description": "Build a PRD task by task while you are away: fresh agent per task, machine checks, independent review, local commits, phone notifications and a phone desk."
     }

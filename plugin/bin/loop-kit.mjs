@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // loop-kit CLI. Run `loop-kit help`.
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, rmSync, writeFileSync, mkdirSync, chmodSync, openSync, readFileSync } from 'node:fs';
 import { resolve, dirname, join, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,7 +12,8 @@ import { runLoop } from '../lib/loop.mjs';
 import { runClaude } from '../lib/agent.mjs';
 import { makeNotifier, send } from '../lib/notify.mjs';
 import { runShell, git } from '../lib/exec.mjs';
-import { answerTask, skipTask, retryTask, addNote, requestStop, statusText, initWorkspace, heartbeat, pidAlive } from '../lib/commands.mjs';
+import { answerTask, skipTask, retryTask, addNote, requestStop, statusText, initWorkspace, heartbeat, pidAlive, approve } from '../lib/commands.mjs';
+import { detectRepo } from '../lib/detect.mjs';
 import { checkTools, checkUser, checkWorkspace, formatRows, wrapperScript, newTopic } from '../lib/doctor.mjs';
 import { buildState } from '../lib/monitor-state.mjs';
 
@@ -28,23 +29,26 @@ Laptop (once):
 Workspace (one folder per PRD):
   loop-kit init [dir] [--run name]    create loop.config.json, prd.md, tasks.json, ...
   loop-kit validate                   check tasks.json
-  loop-kit start [--background] [--once] [--skip-checks] [--no-monitor]
+  loop-kit detect <repo-path...>      guess each repo's check command and method (JSON)
+  loop-kit start [--background] [--hold <min>] [--once] [--skip-checks] [--no-monitor]
+                                      --hold: send the plan to your phone and start after <min> unless stopped
   loop-kit status [--json]
   loop-kit monitor [--port N]         live page on http://127.0.0.1:4400
-  loop-kit desk                       phone remote control (Claude Code Remote Control session)
+  loop-kit desk [--new-window]        phone remote control (Claude Code Remote Control session)
 
 While it runs (from the desk or a terminal):
   loop-kit answer <ID> "<answer>"     answer a parked question
   loop-kit note "<text>"              standing instruction for every future worker
   loop-kit skip <ID> ["reason"]       drop a task
   loop-kit retry <ID>                 three fresh attempts for a blocked task
-  loop-kit stop                       stop after the current step
+  loop-kit approve                    start now instead of waiting out the hold
+  loop-kit stop                       stop after the current step (or cancel during the hold)
   loop-kit notify-test                send a test notification
 
 Options: --ws <dir> picks the workspace (default: nearest folder with loop.config.json).`;
 
 // ---------- args ----------
-const VALUE_FLAGS = new Set(['ws', 'run', 'channel', 'topic', 'server', 'webhook', 'port']);
+const VALUE_FLAGS = new Set(['ws', 'run', 'channel', 'topic', 'server', 'webhook', 'port', 'hold']);
 const argv = process.argv.slice(2);
 const cmd = argv[0] && !argv[0].startsWith('--') ? argv.shift() : 'help';
 const flags = {};
@@ -185,7 +189,7 @@ Next:
 
     if (flags.background) {
       const log = openSync(join(p.state, 'loop.log'), 'a');
-      const args = [fileURLToPath(import.meta.url), 'start', '--ws', w, '--skip-preflight', ...(flags['no-monitor'] ? ['--no-monitor'] : [])];
+      const args = [fileURLToPath(import.meta.url), 'start', '--ws', w, '--skip-preflight', ...(flags['no-monitor'] ? ['--no-monitor'] : []), ...(flags.hold ? ['--hold', String(flags.hold)] : [])];
       const child = spawn(process.execPath, args, { detached: true, stdio: ['ignore', log, log] });
       child.unref();
       console.log(`Loop started in the background (pid ${child.pid}). Log: ${join(p.state, 'loop.log')}`);
@@ -221,7 +225,8 @@ Next:
       },
     };
     console.log(`${stamp()} loop "${cfg.run}" started (pid ${process.pid}). Stop with: loop-kit stop`);
-    const end = await runLoop({ ws: w, cfg, deps, once: !!flags.once, pollMs: cfg.pollSec * 1000 });
+    const holdMs = flags.hold ? Math.max(0, Number(flags.hold === true ? cfg.holdMin : flags.hold)) * 60_000 : 0;
+    const end = await runLoop({ ws: w, cfg, deps, once: !!flags.once, pollMs: cfg.pollSec * 1000, holdMs });
     console.log(`${stamp()} loop ended: ${end.state}${end.message ? ' · ' + end.message : ''}`);
     console.log(statusText(w));
     process.exitCode = end.state === 'done' ? 0 : end.state === 'stopped' ? 0 : 1;
@@ -255,6 +260,17 @@ Next:
     await retryTask(ws(), pos[0]);
     console.log(`${pos[0]} queued with fresh attempts.`);
   },
+  approve: () => {
+    const w = ws();
+    const hb = heartbeat(w);
+    if (!hb || hb.state !== 'pending' || !pidAlive(hb.pid)) die('the loop is not holding a plan right now.');
+    approve(w);
+    console.log('Approved: the loop starts within a second.');
+  },
+  detect: () => {
+    if (!pos.length) die('usage: loop-kit detect <repo-path...>');
+    console.log(JSON.stringify(pos.map((d) => detectRepo(d)), null, 2));
+  },
   stop: () => {
     requestStop(ws());
     console.log('Stop requested. The loop stops before its next step (a running agent finishes first).');
@@ -268,6 +284,7 @@ Next:
 
   desk: () => {
     const w = ws();
+    if (flags['new-window']) return openDeskWindow(w);
     const cfg = loadProject(w);
     const prompt = readFileSync(join(KIT, 'prompts', 'desk.md'), 'utf8').replaceAll('{{RUN}}', cfg.run).replaceAll('{{WS}}', w);
     const name = `loop-desk-${cfg.run}`;
@@ -334,6 +351,26 @@ function installWrapper() {
   const onPath = (process.env.PATH ?? '').split(':').includes(bin);
   console.log(`Installed the \`loop-kit\` command at ${target}.${onPath ? '' : `\n  Add it to PATH: echo 'export PATH="$HOME/.local/bin:$PATH"' >> ~/.zshrc && exec zsh`}`);
 }
+
+// Open the desk in its own terminal window, so a Claude session (which has no TTY) can start it.
+function openDeskWindow(w) {
+  const cli = fileURLToPath(import.meta.url);
+  const cmd = `cd ${shq(w)} && ${shq(process.execPath)} ${shq(cli)} desk`;
+  if (process.platform === 'darwin') {
+    const r = spawnSync('osascript', ['-e', `tell application "Terminal" to do script ${JSON.stringify(cmd)}`, '-e', 'tell application "Terminal" to activate'], { encoding: 'utf8' });
+    if (r.status !== 0) die(`could not open Terminal: ${r.stderr.trim()}. Run \`loop-kit desk\` in a terminal yourself.`);
+    return console.log('Desk opened in a new Terminal window. Leave it open; use it from the Claude app on your phone.');
+  }
+  for (const [bin, args] of [['x-terminal-emulator', ['-e', 'sh', '-c', cmd]], ['gnome-terminal', ['--', 'sh', '-c', cmd]], ['konsole', ['-e', 'sh', '-c', cmd]]]) {
+    const r = spawnSync('sh', ['-c', `command -v ${bin}`]);
+    if (r.status === 0) {
+      spawn(bin, args, { detached: true, stdio: 'ignore' }).unref();
+      return console.log(`Desk opened in a new ${bin} window.`);
+    }
+  }
+  die('no terminal app found to open. Run `loop-kit desk` in a terminal yourself.');
+}
+const shq = (s) => `'${String(s).replaceAll("'", `'\\''`)}'`;
 
 const stamp = () => new Date().toLocaleTimeString([], { hour12: false });
 

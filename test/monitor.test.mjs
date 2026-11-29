@@ -56,3 +56,9 @@ test('monitorShouldExit: only after the loop has been over for idleMin', async (
   assert.equal(monitorShouldExit(s('running', true, '2026-11-29T09:00:00Z'), { now, idleMin: 30 }), false);
   assert.equal(monitorShouldExit(s('waiting', true, '2026-11-29T09:00:00Z'), { now, idleMin: 30 }), false);
 });
+
+test('watchdog treats a pending (hold window) loop like waiting', () => {
+  const now = Date.parse('2026-11-29T10:30:00Z');
+  assert.equal(watchdog(base({ loop: { state: 'pending' } }), { now, stallMin: 10 }), null);
+  assert.equal(watchdog(base({ loop: { state: 'pending', alive: false } }), { now, stallMin: 10 }), 'died');
+});

@@ -1,9 +1,17 @@
 {
   "name": "loop-kit",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Autonomous PRD loop for Claude Code: tasks.json, a fresh agent per task, verify commands, independent review, local commits, ntfy/Slack notifications, a live monitor and a phone desk.",
-  "author": { "name": "Ak-011" },
+  "author": {
+    "name": "Ak-011"
+  },
   "repository": "https://github.com/Ak-011/loop-kit",
   "license": "MIT",
-  "keywords": ["autonomous", "loop", "prd", "agents", "ralph"]
+  "keywords": [
+    "autonomous",
+    "loop",
+    "prd",
+    "agents",
+    "ralph"
+  ]
 }
