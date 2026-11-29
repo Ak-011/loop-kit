@@ -301,7 +301,7 @@
   .chart svg.curve { position: absolute; left: 0; top: 0; overflow: visible; }
   .chart .pt { cursor: pointer; }
   .live { position: absolute; top: 4px; width: 320px; background: var(--card); border: 1px solid var(--rule-solid); border-radius: 10px; padding: 12px 14px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; z-index: 2; transition: left .2s ease-out; }
-  .live { height: 222px; grid-template-rows: auto auto minmax(0, 1fr) auto auto; overflow: hidden; }
+  .live { height: 206px; grid-template-rows: auto auto minmax(0, 1fr) auto auto; overflow: hidden; }
   .live > * { min-width: 0; }
   .live .rec span, .live .reason { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
   .live .stream { overflow: hidden; }
@@ -331,6 +331,18 @@
   .trow.dropbefore { box-shadow: inset 0 3px 0 var(--accent); }
   .trow[draggable="true"] .id { cursor: grab; }
   @media (max-width: 639px) { .live { left: 0 !important; right: 0; width: auto; } }
+  /* task map (diagram-design architecture style) */
+  .viewsw { display: inline-flex; border: 1px solid var(--rule-solid); border-radius: 8px; padding: 2px; gap: 2px; margin-right: 8px; }
+  .viewsw button { font: 500 12.5px/1 var(--sans); border: 0; background: none; color: var(--muted); padding: 7px 12px; border-radius: 6px; cursor: pointer; }
+  .viewsw button[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); }
+  .mapbox { background: var(--paper); border: 1px solid var(--rule); border-radius: 10px; overflow: auto; }
+  .mapbox svg { display: block; margin: 0 auto; }
+  .mnode { cursor: pointer; outline: none; }
+  .mnode:hover .mbox, .mnode:focus-visible .mbox { stroke-width: 1.8; }
+  .mapbox svg.focus .medge:not(.on) { opacity: .14; }
+  .mapbox svg.focus .mnode:not(.on) { opacity: .45; }
+  .medge, .mnode { transition: opacity .15s; }
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); max-width: min(440px, calc(100vw - 32px)); background: var(--primary); color: var(--on-primary); border-radius: 8px; padding: 11px 16px; font: 13.5px/1.45 var(--sans); z-index: 20; }
   .toast.err { background: var(--bad); color: var(--on-bad); }
   .flow { animation: flow 1s linear infinite; }
@@ -387,13 +399,14 @@
     <section aria-label="Tasks">
       <div class="sechead">
         <div><h2>Tasks</h2><p class="soft" style="font-size:13px;margin:4px 0 0" id="special"></p></div>
-        <div class="filters" id="filters"></div>
+        <div class="toolbar"><span class="viewsw" role="group" aria-label="View"><button data-view="map" aria-pressed="true">Map</button><button data-view="list" aria-pressed="false">List</button></span><div class="filters" id="filters"></div></div>
       </div>
-      <div class="tlist" id="tlist">
+      <div class="mapbox" id="mapbox"></div>
+      <div class="tlist" id="tlist" hidden>
         <div class="thead"><span></span><span>Task</span><span class="stages"><span>Pick</span><span>Build</span><span>Verify</span><span>Review</span><span>Commit</span></span><span>Status</span><span class="num">Tries</span><span class="num">Tokens</span><span class="num">Cost</span><span></span></div>
         <div id="rows"></div>
       </div>
-      <div class="tnote"><span>Click a task for details. Hover a task to see which tasks it waits for and which wait for it. Drag a waiting task to change the order, or use Do next.</span><span class="keys"><button class="link" id="keysBtn" aria-expanded="false">Keyboard shortcuts</button><span class="keypop" id="keypop" hidden><kbd>j</kbd><span>next task</span><kbd>k</kbd><span>previous task</span><kbd>enter</kbd><span>open the task</span><kbd>a</kbd><span>answer the first question</span><kbd>esc</kbd><span>close the panel</span></span></span></div>
+      <div class="tnote"><span>Click a task for details. Hover a task to light up what it waits for and what waits for it. Use Do next to change the order (in List view you can also drag).</span><span class="keys"><button class="link" id="keysBtn" aria-expanded="false">Keyboard shortcuts</button><span class="keypop" id="keypop" hidden><kbd>j</kbd><span>next task</span><kbd>k</kbd><span>previous task</span><kbd>enter</kbd><span>open the task</span><kbd>a</kbd><span>answer the first question</span><kbd>esc</kbd><span>close the panel</span></span></span></div>
     </section>
 
     <details class="activity" id="activity">
@@ -543,7 +556,7 @@ function queueOrder(s) {
 
 /* ---------- progress chart ---------- */
 let pinned = null, peek = null;
-const CARD_H = 222; // fixed room for the card, so the curve never moves under the mouse
+const CARD_H = 206; // fixed room for the card, so the curve never moves under the mouse
 function smoothPath(pts) {
   if (pts.length < 2) return pts.length ? `M${pts[0][0]},${pts[0][1]}` : '';
   let d = `M${pts[0][0]},${pts[0][1]}`;
@@ -555,7 +568,7 @@ function smoothPath(pts) {
   return d;
 }
 function renderChart(s) {
-  const box = $('chart'), W = box.clientWidth, H = CARD_H + 24 + 150;
+  const box = $('chart'), W = box.clientWidth, H = CARD_H + 24 + 118;
   box.style.height = H + 'px';
   const order = queueOrder(s), n = order.length;
   const c = s.counts;
@@ -576,7 +589,7 @@ function renderChart(s) {
   let svg = `<svg class="curve" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" aria-hidden="true">
     <line x1="${padX}" y1="${base}" x2="${W - padX}" y2="${base}" stroke="var(--rule-solid)" stroke-width="1.5" stroke-dasharray="1.5,9" stroke-linecap="round"/>
     <path d="${smoothPath(pts)}" fill="none" stroke="var(--rule-solid)" stroke-width="3" stroke-linecap="round"/>`;
-  if (lastLit >= 0) svg += `<path d="${smoothPath(pts.slice(0, lastLit + 1))}" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/>`;
+  if (lastLit >= 0) svg += `<defs><clipPath id="doneclip"><rect x="0" y="0" width="${pts[lastLit][0] + 1}" height="${H}"/></clipPath></defs><path d="${smoothPath(pts)}" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round" clip-path="url(#doneclip)"/>`;
   if (fi >= 0) {
     const [px, py] = pts[fi], cardBottom = CARD_H + 4;
     svg += `<line x1="${px}" y1="${py - 12}" x2="${px}" y2="${cardBottom + 8}" stroke="var(--${isLive(order[fi], s) ? 'accent' : 'soft'})" stroke-width="1.5" stroke-dasharray="4,4" class="flow"/>
@@ -752,6 +765,121 @@ function showRelations(s) {
   });
 }
 
+/* ---------- task map: diagram-design architecture style ---------- */
+let view = 'map';
+function elbow(pts) {
+  let d = `M${pts[0][0]},${pts[0][1]}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const [px, py] = pts[i - 1], [x, y] = pts[i], [nx, ny] = pts[i + 1];
+    const r = Math.min(8, Math.abs(x - px + y - py) / 2, Math.abs(nx - x + ny - y) / 2);
+    if (!r) { d += ` L${x},${y}`; continue; }
+    d += ` L${x - Math.sign(x - px) * r},${y - Math.sign(y - py) * r} Q${x},${y} ${x + Math.sign(nx - x) * r},${y + Math.sign(ny - y) * r}`;
+  }
+  const [lx, ly] = pts[pts.length - 1];
+  return d + ` L${lx},${ly}`;
+}
+const NODE = { // per status: fill, stroke, tag colour, dash (diagram-design node treatments)
+  done: ['--card', '--ink', '--ok', ''], now: ['--accent-tint', '--accent', '--accent', ''], asking: ['--ask-tint', '--ask', '--ask', ''],
+  blocked: ['--bad-tint', '--bad', '--bad', '5,4'], paused: ['--hold-tint', '--hold', '--hold', '4,3'], todo: ['--store', '--rule-solid', '--soft', ''], skipped: ['--paper', '--rule', '--soft', ''],
+};
+function renderMap(s) {
+  const tasks = visibleTasks(s);
+  const box = $('mapbox');
+  if (!tasks.length) { box.innerHTML = '<div class="empty" style="padding:18px">No tasks match this filter.</div>'; return; }
+  const ids = new Set(tasks.map((t) => t.id)), byId = new Map(tasks.map((t) => [t.id, t]));
+  const deps = (t) => (t.depends_on || []).filter((d) => ids.has(d));
+  const level = new Map();
+  const lv = (t, seen = new Set()) => { if (level.has(t.id)) return level.get(t.id); if (seen.has(t.id)) return 0; seen.add(t.id); const ds = deps(t).map((d) => byId.get(d)); const l = ds.length ? 1 + Math.max(...ds.map((d) => lv(d, seen))) : 0; level.set(t.id, l); return l; };
+  tasks.forEach((t) => lv(t));
+  const cols = [];
+  tasks.forEach((t) => (cols[level.get(t.id)] ||= []).push(t));
+  // order each column by where its dependencies sit (fewer crossings)
+  const rowOf = new Map();
+  cols.forEach((col, c) => {
+    if (c) col.sort((a, b) => avg(a) - avg(b));
+    col.forEach((t, r) => rowOf.set(t.id, r));
+  });
+  function avg(t) { const ds = deps(t); return ds.length ? ds.reduce((a, d) => a + rowOf.get(d), 0) / ds.length : 0; }
+  const NW = 216, NH = 76, GAP = 112, RG = 40, PX = 28, PY = 40, LEG = 64;
+  const R = Math.max(...cols.map((c) => c.length));
+  const W = PX * 2 + cols.length * NW + (cols.length - 1) * GAP;
+  const H = PY + R * NH + (R - 1) * RG + 32 + LEG;
+  const pos = new Map();
+  cols.forEach((col, c) => col.forEach((t, r) => pos.set(t.id, { x: PX + c * (NW + GAP), y: PY + r * (NH + RG), c, r })));
+  const edges = [];
+  tasks.forEach((t) => deps(t).forEach((d) => edges.push({ from: d, to: t.id })));
+  // fan the attach points on each box edge
+  const outs = new Map(), ins = new Map();
+  edges.forEach((e) => { (outs.get(e.from) || outs.set(e.from, []).get(e.from)).push(e); (ins.get(e.to) || ins.set(e.to, []).get(e.to)).push(e); });
+  outs.forEach((l) => l.sort((a, b) => pos.get(a.to).y - pos.get(b.to).y));
+  ins.forEach((l) => l.sort((a, b) => pos.get(a.from).y - pos.get(b.from).y));
+  const port = (list, e, p) => p.y + Math.round((NH * (list.indexOf(e) + 1)) / (list.length + 1));
+  // lanes: every edge gets its own vertical in each gap it uses
+  const laneUse = new Map(); // gap index -> count
+  const lane = (g) => { const n = laneUse.get(g) || 0; laneUse.set(g, n + 1); return n; };
+  const chanUse = new Map();
+  const curId = s.loop.alive && s.loop.state === 'running' ? s.loop.task : null;
+  let eSvg = '';
+  edges.sort((a, b) => pos.get(a.from).c - pos.get(b.from).c || pos.get(a.to).y - pos.get(b.to).y);
+  edges.forEach((e) => {
+    const a = pos.get(e.from), b = pos.get(e.to), x1 = a.x + NW, x2 = b.x, y1 = port(outs.get(e.from), e, a), y2 = port(ins.get(e.to), e, b);
+    const gx = (c) => PX + c * (NW + GAP) + NW; // left of gap c
+    const l1 = lane(a.c), xl1 = gx(a.c) + 28 + l1 * 14;
+    let pts;
+    if (b.c - a.c === 1) pts = y1 === y2 ? [[x1, y1], [x2 - 2, y2]] : [[x1, y1], [xl1, y1], [xl1, y2], [x2 - 2, y2]];
+    else {
+      // skip columns through the free channel between rows, never behind a box
+      const chRow = Math.min(b.r, a.r), cy0 = PY + chRow * (NH + RG) - RG / 2;
+      const k = chanUse.get(chRow) || 0; chanUse.set(chRow, k + 1);
+      const cy = cy0 + (k % 3) * 8 - 8;
+      const xl2 = gx(b.c - 1) + GAP - 28 - lane(b.c - 1) * 14;
+      pts = [[x1, y1], [xl1, y1], [xl1, cy], [xl2, cy], [xl2, y2], [x2 - 2, y2]];
+    }
+    const src = byId.get(e.from), live = e.to === curId, done = ['done', 'skipped'].includes(src.status);
+    const col = live ? 'accent' : done ? 'ink' : 'soft';
+    eSvg += `<path class="medge${live ? ' flow' : ''}" data-from="${esc(e.from)}" data-to="${esc(e.to)}" d="${elbow(pts)}" fill="none" stroke="var(--${col})" stroke-width="${live ? 1.6 : 1.2}" ${live ? 'stroke-dasharray="6,4"' : done ? '' : 'stroke-dasharray="5,4"'} marker-end="url(#mk-${col})"/>`;
+  });
+  let nSvg = '';
+  tasks.forEach((t) => {
+    const p = pos.get(t.id), kd = kindOf(t, s), st = stagesOf(t, s), [fill, stroke, tagc, dash] = NODE[kd];
+    const tag = { now: 'NOW', done: 'DONE', asking: 'ASKING', blocked: 'BLOCKED', paused: 'PAUSED', todo: 'WAITING', skipped: 'SKIPPED' }[kd];
+    const tw = tag.length * 6.4 + 14;
+    const title = t.title.length > 25 ? t.title.slice(0, 24) + "…" : t.title;
+    const sub = st.label.length > 24 ? st.label.slice(0, 23) + '…' : st.label;
+    const dots = STAGES.map((k, i) => { const v = st.out[k], cx = p.x + 16 + i * 13, cy = p.y + NH - 16; const c = { done: 'ok', now: 'accent', ask: 'ask', fail: 'bad', warn: 'bad', idle: 'rule-solid', skip: 'rule' }[v]; return v === 'idle' || v === 'skip' ? `<circle cx="${cx}" cy="${cy}" r="3.2" fill="none" stroke="var(--${c})" stroke-width="1.2"/>` : `<circle cx="${cx}" cy="${cy}" r="3.6" fill="var(--${c})"/>`; }).join('');
+    nSvg += `<g class="mnode" data-task="${esc(t.id)}" tabindex="0" role="button" aria-label="${esc(t.id)} ${esc(t.title)}, ${KLABEL[kd]}">
+      <rect x="${p.x}" y="${p.y}" width="${NW}" height="${NH}" rx="6" fill="var(--paper)"/>
+      <rect class="mbox" x="${p.x}" y="${p.y}" width="${NW}" height="${NH}" rx="6" fill="var(${fill})" stroke="var(${t.id === selected && open ? '--hold' : stroke})" stroke-width="${kd === 'now' ? 1.6 : 1.1}" ${dash ? `stroke-dasharray="${dash}"` : ''}/>
+      <rect x="${p.x + 10}" y="${p.y + 9}" width="${tw}" height="14" rx="2" fill="none" stroke="var(${tagc})" stroke-width="0.9"/>
+      <text x="${p.x + 10 + tw / 2}" y="${p.y + 19}" fill="var(${tagc})" font-size="8" font-family="var(--mono)" font-weight="500" text-anchor="middle" letter-spacing="0.08em">${tag}</text>
+      <text x="${p.x + NW - 10}" y="${p.y + 19}" fill="var(--soft)" font-size="10" font-family="var(--mono)" text-anchor="end">${esc(t.id)}</text>
+      <text x="${p.x + 12}" y="${p.y + 41}" fill="var(--ink)" font-size="13.5" font-weight="600" font-family="var(--sans)" ${kd === 'skipped' ? 'text-decoration="line-through"' : ''}>${esc(title)}</text>
+      ${dots}
+      <text x="${p.x + 16 + 5 * 13 + 4}" y="${p.y + NH - 12.5}" fill="var(--${kd === 'todo' || kd === 'skipped' ? 'soft' : KCOL[kd]})" font-size="10" font-family="var(--mono)">${esc(sub)}</text></g>`;
+  });
+  // legend strip at the bottom
+  const ly = H - LEG + 26, items = [['done', 'ok', 'done'], ['now', 'accent', 'now'], ['asking', 'ask', 'asking you'], ['blocked', 'bad', 'blocked'], ['paused', 'hold', 'paused'], ['todo', 'soft', 'waiting']];
+  let leg = `<line x1="${PX}" y1="${H - LEG}" x2="${W - PX}" y2="${H - LEG}" stroke="var(--rule)"/><text x="${PX}" y="${ly - 10}" fill="var(--soft)" font-size="8" font-family="var(--mono)" letter-spacing="0.16em">LEGEND</text>`;
+  let lx = PX;
+  items.forEach(([k, c, label]) => { leg += `<rect x="${lx}" y="${ly}" width="12" height="10" rx="2" fill="var(${NODE[k][0]})" stroke="var(--${c})" ${NODE[k][3] ? `stroke-dasharray="3,2"` : ''}/><text x="${lx + 18}" y="${ly + 9}" fill="var(--muted)" font-size="11" font-family="var(--sans)">${label}</text>`; lx += 34 + label.length * 6; });
+  leg += `<line x1="${lx + 6}" y1="${ly + 5}" x2="${lx + 34}" y2="${ly + 5}" stroke="var(--ink)" stroke-width="1.2" marker-end="url(#mk-ink)"/><text x="${lx + 42}" y="${ly + 9}" fill="var(--muted)" font-size="11" font-family="var(--sans)">finished first</text>`;
+  lx += 130;
+  leg += `<line x1="${lx}" y1="${ly + 5}" x2="${lx + 28}" y2="${ly + 5}" stroke="var(--soft)" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#mk-soft)"/><text x="${lx + 36}" y="${ly + 9}" fill="var(--muted)" font-size="11" font-family="var(--sans)">still to finish</text>`;
+  const defs = `<defs>${['ink', 'soft', 'accent'].map((c) => `<marker id="mk-${c}" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="var(--${c})"/></marker>`).join('')}</defs>`;
+  const svg = `<svg id="mapsvg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;min-width:${Math.round(W * 0.78)}px;height:auto" role="img" aria-labelledby="map-title map-desc" xmlns="http://www.w3.org/2000/svg"><title id="map-title">Task map</title><desc id="map-desc">Each task is a box; an arrow means the task on the left must finish first.</desc>${defs}${eSvg}${nSvg}${leg}</svg>`;
+  if (box.dataset.sig === svg) return;
+  box.innerHTML = svg; box.dataset.sig = svg;
+  if (mapHover) focusMap(mapHover);
+}
+let mapHover = null;
+function focusMap(id) {
+  const svg = $('mapsvg'); if (!svg) return;
+  svg.classList.toggle('focus', !!id);
+  const on = new Set(id ? [id] : []);
+  svg.querySelectorAll('.medge').forEach((e) => { const hit = id && (e.dataset.from === id || e.dataset.to === id); e.classList.toggle('on', !!hit); if (hit) { on.add(e.dataset.from); on.add(e.dataset.to); } });
+  svg.querySelectorAll('.mnode').forEach((n) => n.classList.toggle('on', on.has(n.dataset.task)));
+}
+
 /* ---------- drawer ---------- */
 function attemptsOf(t) {
   return (t.notes || '').split('\n').filter(Boolean).map((line) => {
@@ -861,7 +989,10 @@ function render() {
   $('special').textContent = line;
   const cur = s.tasks.find((t) => isLive(t, s));
   if (!selected || !s.tasks.some((t) => t.id === selected)) selected = cur?.id || topoOrder(s.tasks)[0]?.id || null;
-  renderChart(s); renderList(s); renderDrawer(s); renderActivity(s);
+  renderChart(s);
+  $('mapbox').hidden = view !== 'map'; $('tlist').hidden = view !== 'list';
+  if (view === 'map') renderMap(s); else renderList(s);
+  renderDrawer(s); renderActivity(s);
 }
 setInterval(() => { if (state && !state.error && state.loop.alive && state.loop.startedAt) $('meta').textContent = `round ${state.loop.round ?? 0} · ${span(secs(state.loop.startedAt))}`; }, 15000);
 
@@ -900,6 +1031,8 @@ document.addEventListener('click', async (e) => {
   if (!e.target.closest('.keys')) $('keypop').hidden = true;
   if (e.target.closest('[data-close]') || e.target === $('scrim')) return closeDrawer();
   const o = e.target.closest('[data-open]'); if (o) return openTask(o.dataset.open);
+  const vw = e.target.closest('[data-view]'); if (vw) { view = vw.dataset.view; document.querySelectorAll('[data-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.view === view))); return render(); }
+  const mn = e.target.closest('.mnode'); if (mn) return openTask(mn.dataset.task);
   const pt = e.target.closest('[data-pt]'); if (pt) { pinned = pinned === pt.dataset.pt ? null : pt.dataset.pt; peek = null; return renderChart(state); }
   const r = e.target.closest('.trow'); if (r && !e.target.closest('button')) return openTask(r.dataset.task);
   const sc = e.target.closest('[data-sec]'); if (sc) { section = sc.dataset.sec || null; return render(); }
@@ -929,6 +1062,9 @@ document.addEventListener('click', async (e) => {
   if (a === 'preempt') { await act('preempt', { id, pause: !!btn.dataset.pause }, btn); return; }
   await act(a, id ? { id } : {}, btn);
 });
+$('mapbox').addEventListener('mouseover', (e) => { const n = e.target.closest('.mnode'); const id = n?.dataset.task || null; if (id !== mapHover) { mapHover = id; focusMap(id); } });
+$('mapbox').addEventListener('mouseleave', () => { mapHover = null; focusMap(null); });
+$('mapbox').addEventListener('keydown', (e) => { const n = e.target.closest('.mnode'); if (n && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openTask(n.dataset.task); } });
 // chart: hover shows a task, click pins it
 $('chart').addEventListener('mouseover', (e) => { const pt = e.target.closest('[data-pt]'); const id = pt?.dataset.pt || null; if (id && id !== peek) { peek = id; renderChart(state); } });
 $('chart').addEventListener('mouseleave', () => { if (peek) { peek = null; renderChart(state); } });
