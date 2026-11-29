@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Loop Monitor</title>
+<style>
+  :root {
+    --bg: #f6f6f4; --panel: #ffffff; --ink: #18181b; --muted: #6b6b73; --line: #e4e4e0;
+    --done: #1f9d55; --doing: #2563eb; --todo: #a1a1aa; --blocked: #dc2626; --human: #d97706; --skipped: #c4c4c8;
+    --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f0f11; --panel: #17171a; --ink: #ececef; --muted: #8d8d96; --line: #2a2a2f;
+      --done: #34c472; --doing: #5b8cff; --todo: #5f5f68; --blocked: #f05252; --human: #f5a524; --skipped: #3f3f46; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 16px; display: grid; gap: 12px; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; min-width: 0; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; }
+  header .run { font-size: 18px; font-weight: 700; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; border: 1px solid var(--line); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--todo); }
+  .live .dot { background: var(--done); animation: pulse 1.6s infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .stat { color: var(--muted); font-size: 13px; } .stat b { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .bar { display: flex; height: 10px; border-radius: 999px; overflow: hidden; background: var(--line); margin: 10px 0 8px; }
+  .bar span { display: block; height: 100%; }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--muted); }
+  .legend i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 5px; }
+  .human { border-color: var(--human); }
+  .human .q { padding: 8px 0; border-top: 1px solid var(--line); } .human .q:first-of-type { border-top: 0; }
+  .q b { font-family: var(--mono); }
+  .hint { font-family: var(--mono); font-size: 12px; color: var(--muted); word-break: break-all; }
+  .now { display: grid; gap: 4px; } .now .big { font-size: 16px; font-weight: 600; }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 12px; }
+  @media (max-width: 767px) { .grid2 { grid-template-columns: 1fr; } }
+  .tasks { list-style: none; margin: 0; padding: 0; max-height: 520px; overflow: auto; }
+  .tasks li { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); align-items: start; }
+  .tasks li:first-child { border-top: 0; }
+  .tasks .id { font-family: var(--mono); font-size: 12px; font-weight: 600; }
+  .tasks .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tasks .sub { font-size: 12px; color: var(--muted); white-space: normal; }
+  .tasks .meta { font-size: 12px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
+  .ic { width: 12px; height: 12px; border-radius: 50%; margin-top: 4px; background: var(--todo); }
+  .s-done .ic { background: var(--done); } .s-doing .ic { background: var(--doing); animation: pulse 1.2s infinite; }
+  .s-blocked .ic { background: var(--blocked); } .s-needs-human .ic { background: var(--human); } .s-skipped .ic { background: var(--skipped); }
+  .feed { font-family: var(--mono); font-size: 12px; max-height: 520px; overflow: auto; }
+  .feed div { display: grid; grid-template-columns: 64px 92px 76px minmax(0, 1fr); gap: 8px; padding: 3px 0; border-top: 1px dashed var(--line); }
+  .feed div:first-child { border-top: 0; }
+  .feed .d { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .feed .bad { color: var(--blocked); }
+  @media (max-width: 489px) { .feed div { grid-template-columns: 58px 70px minmax(0, 1fr); } .feed .who { display: none; } }
+  .chips { display: flex; flex-wrap: wrap; gap: 4px; }
+  .chip { font-family: var(--mono); font-size: 11px; padding: 2px 6px; border-radius: 6px; background: color-mix(in srgb, var(--done) 15%, transparent); color: var(--done); }
+  .chip.f { background: color-mix(in srgb, var(--blocked) 15%, transparent); color: var(--blocked); }
+  .muted { color: var(--muted); }
+  .alarm { color: var(--blocked); font-weight: 600; }
+  .err { color: var(--blocked); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <section class="panel">
+    <header>
+      <span class="run" id="run">loop-kit</span>
+      <span class="pill" id="conn"><span class="dot"></span><span id="connText">connecting</span></span>
+      <span class="pill" id="loopState">–</span>
+      <span class="stat">round <b id="round">–</b></span>
+      <span class="stat">running <b id="elapsed">–</b></span>
+      <span class="stat">spent <b id="spent">–</b></span>
+      <span class="stat" style="margin-left:auto"><b id="clock">–</b></span>
+    </header>
+    <div class="bar" id="bar"></div>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <section class="panel human" id="humanPanel" hidden>
+    <h2>Waiting on you</h2>
+    <div id="human"></div>
+    <div class="hint">answer: loop-kit answer &lt;ID&gt; "your answer"   ·   or tell the desk session</div>
+  </section>
+
+  <section class="panel now">
+    <h2>Now</h2>
+    <div class="big" id="nowTask">–</div>
+    <div class="muted" id="nowEvent">–</div>
+  </section>
+
+  <div class="grid2">
+    <section class="panel"><h2>Tasks</h2><ul class="tasks" id="tasks"></ul></section>
+    <section class="panel"><h2>Live feed</h2><div class="feed" id="feed"></div></section>
+  </div>
+
+  <div class="grid2">
+    <section class="panel"><h2>Checks</h2><div class="chips" id="checks"></div></section>
+    <section class="panel"><h2>Notifications</h2><div class="feed" id="notes"></div></section>
+  </div>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const ORDER = ['done', 'doing', 'needs-human', 'blocked', 'todo', 'skipped'];
+const COLOR = { done: 'var(--done)', doing: 'var(--doing)', 'needs-human': 'var(--human)', blocked: 'var(--blocked)', todo: 'var(--todo)', skipped: 'var(--skipped)' };
+let state = null, skew = 0;
+
+const hhmmss = (iso) => iso ? new Date(iso).toLocaleTimeString([], { hour12: false }) : '';
+const ago = (iso) => {
+  if (!iso) return '–';
+  const s = Math.max(0, Math.round((Date.now() + skew - Date.parse(iso)) / 1000));
+  if (s < 60) return s + 's ago';
+  if (s < 3600) return Math.floor(s / 60) + 'm ' + (s % 60) + 's ago';
+  return Math.floor(s / 3600) + 'h ' + Math.floor((s % 3600) / 60) + 'm ago';
+};
+const dur = (iso) => {
+  if (!iso) return '–';
+  const s = Math.max(0, Math.round((Date.now() + skew - Date.parse(iso)) / 1000));
+  const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60);
+  return h ? `${h}h ${m}m` : `${m}m ${s % 60}s`;
+};
+
+function render() {
+  if (!state) return;
+  if (state.error) { $('nowTask').innerHTML = `<span class="err">${esc(state.error)}</span>`; return; }
+  const c = state.counts, L = state.loop;
+  $('run').textContent = state.run;
+  document.title = `${c.done}/${c.total} · ${state.run}`;
+  const alive = L.alive && (L.state === 'running' || L.state === 'waiting');
+  $('loopState').innerHTML = alive ? `${esc(L.state)}` : `<span class="${['running', 'waiting'].includes(L.state) ? 'alarm' : ''}">${L.state === 'running' || L.state === 'waiting' ? 'DIED' : esc(L.state || 'not running')}</span>`;
+  $('round').textContent = L.round ?? '–';
+  $('spent').textContent = `$${(state.spentUsd || 0).toFixed(2)} / $${state.budget.perRunUsd}`;
+  $('bar').innerHTML = ORDER.map((s) => c[s] ? `<span style="width:${(c[s] / c.total) * 100}%;background:${COLOR[s]}" title="${s}: ${c[s]}"></span>` : '').join('');
+  $('legend').innerHTML = `<b style="color:var(--ink)">${c.done}/${c.total} done</b>` + ORDER.filter((s) => c[s]).map((s) => `<span><i style="background:${COLOR[s]}"></i>${s} ${c[s]}</span>`).join('');
+
+  const w = state.waitingOnYou;
+  $('humanPanel').hidden = !w.length;
+  $('human').innerHTML = w.map((q) => `<div class="q"><b>${esc(q.id)}</b> ${esc(q.title)}<div>${esc(q.question)}</div></div>`).join('');
+
+  const cur = state.tasks.find((t) => t.id === L.task);
+  $('nowTask').innerHTML = alive && cur ? `<span class="id">${esc(cur.id)}</span> ${esc(cur.title)} <span class="muted">· ${esc(L.role)} · ${esc(cur.repo)} · attempt ${cur.attempts}</span>` : (L.state === 'waiting' ? 'Waiting for your answers' : esc(alive ? 'between tasks' : 'loop not running'));
+
+  $('tasks').innerHTML = state.tasks.map((t) => `<li class="s-${t.status}"><span class="ic" title="${t.status}"></span>
+    <div><div class="t"><span class="id">${esc(t.id)}</span> ${esc(t.title)}</div>
+    ${t.status === 'blocked' ? `<div class="sub">${esc(t.blockedReason || '')}</div>` : ''}
+    ${t.status === 'needs-human' ? `<div class="sub">? ${esc(t.question || '')}</div>` : ''}</div>
+    <div class="meta">${esc(t.repo)}${t.attempts ? ` · ${t.attempts}x` : ''}${t.spentUsd ? ` · $${t.spentUsd.toFixed(2)}` : ''}${t.commit ? `<br>${esc(t.commit)}` : ''}</div></li>`).join('');
+
+  $('feed').innerHTML = [...state.events].reverse().map((e) => `<div><span class="muted">${hhmmss(e.at)}</span><span class="who">${esc(e.task || '')}${e.role ? '·' + esc(e.role.slice(0, 4)) : ''}</span><span class="${e.blocked || e.failed ? 'bad' : ''}">${esc(e.tool || e.event)}</span><span class="d" title="${esc(e.detail)}">${esc(e.detail)}</span></div>`).join('') || '<span class="muted">no agent activity yet</span>';
+
+  $('checks').innerHTML = [...state.checks].reverse().map((k) => `<span class="chip ${k.code ? 'f' : ''}" title="${esc(k.cmd)} · ${hhmmss(k.at)}">${esc(k.task)} ${k.code ? '✗' : '✓'} ${(k.ms / 1000).toFixed(0)}s</span>`).join('') || '<span class="muted">no checks yet</span>';
+  $('notes').innerHTML = [...state.notifications].reverse().map((n) => `<div><span class="muted">${hhmmss(n.at)}</span><span class="who">${esc(n.kind)}</span><span class="${n.error ? 'bad' : ''}">${n.sent ? 'sent' : n.error ? 'failed' : 'log'}</span><span class="d" title="${esc(n.message)}">${esc(n.title)}</span></div>`).join('') || '<span class="muted">none</span>';
+  tickTimes();
+}
+
+function tickTimes() {
+  $('clock').textContent = new Date().toLocaleTimeString([], { hour12: false });
+  if (!state || state.error) return;
+  $('elapsed').textContent = dur(state.loop.startedAt);
+  const e = state.events.at(-1);
+  $('nowEvent').textContent = e ? `last activity ${ago(e.at)}: ${e.tool || e.event} ${e.detail || ''}` : 'no agent activity yet';
+}
+
+function connect() {
+  const es = new EventSource('/api/stream');
+  es.onopen = () => { $('conn').classList.add('live'); $('connText').textContent = 'live'; };
+  es.onmessage = (m) => { state = JSON.parse(m.data); if (state.serverTime) skew = Date.parse(state.serverTime) - Date.now(); render(); };
+  es.onerror = () => { $('conn').classList.remove('live'); $('connText').textContent = 'reconnecting'; };
+}
+setInterval(tickTimes, 1000);
+connect();
+</script>
+</body>
+</html>

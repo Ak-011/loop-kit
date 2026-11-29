@@ -1,0 +1,70 @@
+// Phone / desktop notifications. Never throws: a failed notification must not stop the loop.
+import { spawn } from 'node:child_process';
+import { paths, appendJsonl } from './workspace.mjs';
+
+const HIGH = new Set(['needs-human', 'blocked', 'stalled', 'died']);
+
+export function makeNotifier({ user, cfg, ws, fetchFn = globalThis.fetch, platform = process.platform }) {
+  const n = user?.notify ?? { channel: 'none' };
+  return async function notify({ kind, title, message = '' }) {
+    const fullTitle = `[${cfg.run}] ${title}`;
+    const body = String(message).slice(0, 600);
+    const record = { at: new Date().toISOString(), kind, title: fullTitle, message: body, channel: n.channel };
+    if (!cfg.notifyOn?.includes(kind)) {
+      appendJsonl(paths(ws).notifications, { ...record, sent: false });
+      return;
+    }
+    let error = null;
+    try {
+      await send(n, { kind, fullTitle, body, fetchFn, platform });
+    } catch (e) {
+      error = e.message;
+    }
+    appendJsonl(paths(ws).notifications, { ...record, sent: !error, error });
+  };
+}
+
+export async function send(n, { kind, fullTitle, body, fetchFn = globalThis.fetch, platform = process.platform }) {
+  switch (n.channel) {
+    case 'ntfy': {
+      if (!n.ntfyTopic) throw new Error('ntfyTopic missing');
+      const server = (n.ntfyServer || 'https://ntfy.sh').replace(/\/$/, '');
+      const res = await fetchFn(`${server}/${encodeURIComponent(n.ntfyTopic)}`, {
+        method: 'POST',
+        headers: { Title: ascii(fullTitle), Priority: HIGH.has(kind) ? 'high' : 'default', Tags: tag(kind) },
+        body: body || fullTitle,
+      });
+      if (!res.ok) throw new Error(`ntfy answered ${res.status}`);
+      break;
+    }
+    case 'slack': {
+      if (!n.slackWebhook) throw new Error('slackWebhook missing');
+      const res = await fetchFn(n.slackWebhook, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: `*${fullTitle}*\n${body}` }),
+      });
+      if (!res.ok) throw new Error(`slack answered ${res.status}`);
+      break;
+    }
+    case 'mac':
+      break;
+    case 'none':
+    case undefined:
+      return;
+    default:
+      throw new Error(`unknown notify channel ${n.channel}`);
+  }
+  if ((n.channel === 'mac' || n.alsoMac) && platform === 'darwin') macNotify(fullTitle, body);
+}
+
+function macNotify(title, body) {
+  const q = (s) => `"${String(s).replaceAll('\\', '\\\\').replaceAll('"', '\\"')}"`;
+  try {
+    spawn('osascript', ['-e', `display notification ${q(body.slice(0, 200))} with title ${q(title)}`], { stdio: 'ignore', detached: true }).unref();
+  } catch {}
+}
+
+const ascii = (s) => s.replace(/[^\x20-\x7e]/g, '?');
+const tag = (kind) =>
+  ({ 'needs-human': 'question', blocked: 'warning', stalled: 'hourglass', died: 'skull', finished: 'white_check_mark', started: 'rocket', stopped: 'stop_sign' })[kind] ?? 'robot';

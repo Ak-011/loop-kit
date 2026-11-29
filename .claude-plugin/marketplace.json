@@ -1,0 +1,17 @@
+{
+  "name": "loop-kit",
+  "owner": {
+    "name": "Ak-011"
+  },
+  "metadata": {
+    "description": "Autonomous PRD loop for Claude Code"
+  },
+  "plugins": [
+    {
+      "name": "loop-kit",
+      "version": "0.1.0",
+      "source": "./plugin",
+      "description": "Build a PRD task by task while you are away: fresh agent per task, machine checks, independent review, local commits, phone notifications and a phone desk."
+    }
+  ]
+}

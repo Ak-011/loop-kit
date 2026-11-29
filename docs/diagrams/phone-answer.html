@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Answering a question from your phone</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Noto+Serif:ital@0;1&family=Noto+Sans+KR:wght@400;500;600&family=Noto+Serif+KR:wght@400&family=Noto+Sans+TC:wght@400;500;600&family=Noto+Serif+TC:wght@400&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #f5f5f5;
+      --color-ink:     #2d3142;
+      --color-muted:   #4f5d75;
+      --color-accent:  #bf4520;
+      --font-sans:     'Geist', system-ui, sans-serif;
+      --font-serif:    'Instrument Serif', 'Noto Serif', 'Noto Serif KR', serif;
+      --font-mono:     'Geist Mono', ui-monospace, monospace;
+    }
+    body {
+      font-family: var(--font-sans);
+      background: var(--color-paper);
+      color: var(--color-ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3rem 2rem;
+    }
+    .frame { max-width: 1280px; width: 100%; min-width: 0; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 0.66rem;
+      font-weight: 500;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-muted);
+      margin-bottom: 0.5rem;
+    }
+    h1 {
+      font-family: var(--font-serif);
+      font-size: clamp(1.5rem, 2.4vw + 0.75rem, 2rem);
+      font-weight: 400;
+      letter-spacing: -0.02em;
+      line-height: 1.15;
+      color: var(--color-ink);
+      margin-bottom: 1.5rem;
+    }
+    svg { width: 100%; min-width: 1280px; display: block; }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Sequence · loop-kit</p>
+    <h1>Answering a question from your phone</h1>
+    <div class="diagram-container">
+      <svg viewBox="0 0 1280 720" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="phone-answer-title phone-answer-desc">
+        <title id="phone-answer-title">Answering a question from your phone</title>
+        <desc id="phone-answer-desc">Sequence diagram: a worker asks a question, the loop parks task B as needs-human and sends an ntfy push, you answer in the Remote Control desk which writes answers.md and returns B to todo, and the loop's next poll starts a fresh worker with the answer in its prompt.</desc>
+        <defs>
+<marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+<marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+<marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+<marker id="arrow-open" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polyline points="0 0, 8 3, 0 6" fill="none" stroke="#4f5d75" stroke-width="1.2"/></marker>
+        </defs>
+        <rect width="100%" height="100%" fill="#f5f5f5"/>
+<!-- Lifelines -->
+<line x1="160" y1="96" x2="160" y2="600" stroke="rgba(45,49,66,0.20)" stroke-width="1" stroke-dasharray="3,3"/>
+<line x1="400" y1="96" x2="400" y2="600" stroke="rgba(45,49,66,0.20)" stroke-width="1" stroke-dasharray="3,3"/>
+<line x1="640" y1="96" x2="640" y2="600" stroke="rgba(45,49,66,0.20)" stroke-width="1" stroke-dasharray="3,3"/>
+<line x1="880" y1="96" x2="880" y2="600" stroke="rgba(45,49,66,0.20)" stroke-width="1" stroke-dasharray="3,3"/>
+<line x1="1120" y1="96" x2="1120" y2="600" stroke="rgba(45,49,66,0.20)" stroke-width="1" stroke-dasharray="3,3"/>
+<!-- Combined fragment: loop -->
+<rect x="364" y="404" width="312" height="112" rx="4" fill="rgba(45,49,66,0.02)" stroke="rgba(45,49,66,0.22)" stroke-width="1"/>
+<rect x="364" y="404" width="40" height="16" rx="2" fill="#f5f5f5" stroke="rgba(45,49,66,0.22)" stroke-width="1"/>
+<text x="384" y="416" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.12em">LOOP</text>
+<text x="376" y="436" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.04em">[every 30 s while waiting]</text>
+<!-- Activation bars -->
+<rect x="156" y="108" width="8" height="32" fill="rgba(45,49,66,0.06)" stroke="#4f5d75" stroke-width="0.8"/>
+<rect x="396" y="120" width="8" height="480" fill="rgba(45,49,66,0.06)" stroke="#4f5d75" stroke-width="0.8"/>
+<rect x="876" y="228" width="8" height="56" fill="rgba(45,49,66,0.06)" stroke="#4f5d75" stroke-width="0.8"/>
+<rect x="1116" y="276" width="8" height="104" fill="rgba(45,49,66,0.06)" stroke="#4f5d75" stroke-width="0.8"/>
+<rect x="156" y="552" width="8" height="48" fill="rgba(45,49,66,0.06)" stroke="#4f5d75" stroke-width="0.8"/>
+<!-- Messages -->
+<line x1="164" y1="136" x2="396" y2="136" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<line x1="404" y1="184" x2="640" y2="184" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<line x1="404" y1="232" x2="876" y2="232" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arrow-open)"/>
+<line x1="884" y1="280" x2="1116" y2="280" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arrow-open)"/>
+<path d="M 404,312 H 432 Q 440,312 440,320 V 336 Q 440,344 432,344 H 404" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<line x1="1116" y1="376" x2="640" y2="376" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<line x1="404" y1="464" x2="640" y2="464" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<line x1="640" y1="496" x2="404" y2="496" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+<line x1="396" y1="556" x2="164" y2="556" stroke="#bf4520" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+<!-- Message labels -->
+<rect x="254" y="116" width="52" height="12" rx="2" fill="#f5f5f5"/>
+<text x="280" y="125" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">QUESTION</text>
+<rect x="478" y="164" width="88" height="12" rx="2" fill="#f5f5f5"/>
+<text x="522" y="173" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">B: NEEDS-HUMAN</text>
+<rect x="716" y="212" width="88" height="12" rx="2" fill="#f5f5f5"/>
+<text x="760" y="221" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">B NEEDS ANSWER</text>
+<rect x="984" y="260" width="32" height="12" rx="2" fill="#f5f5f5"/>
+<text x="1000" y="269" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">PUSH</text>
+<rect x="450" y="322" width="68" height="12" rx="2" fill="#f5f5f5"/>
+<text x="484" y="331" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">OTHER TASKS</text>
+<rect x="974" y="356" width="52" height="12" rx="2" fill="#f5f5f5"/>
+<text x="1000" y="365" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">ANSWER B</text>
+<rect x="554" y="444" width="60" height="12" rx="2" fill="#f1f1f1"/>
+<text x="584" y="453" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">PICK NEXT</text>
+<rect x="490" y="476" width="60" height="12" rx="2" fill="#f1f1f1"/>
+<text x="520" y="485" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">B IS TODO</text>
+<rect x="236" y="536" width="88" height="12" rx="2" fill="#f5f5f5"/>
+<text x="280" y="545" fill="#bf4520" font-size="8" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.06em">START + ANSWER</text>
+<!-- Callout -->
+<path d="M 700 392 L 700 380" fill="none" stroke="rgba(45,49,66,0.40)" stroke-width="1" stroke-dasharray="4,3"/>
+<circle cx="700" cy="380" r="2" fill="#2d3142"/>
+<text x="692" y="408" fill="#2d3142" font-size="14" font-style="italic" font-family="'Instrument Serif', serif" text-anchor="start">Writes answers.md and</text>
+<text x="692" y="426" fill="#2d3142" font-size="14" font-style="italic" font-family="'Instrument Serif', serif" text-anchor="start">puts B back to todo.</text>
+<!-- Actors -->
+<rect x="72" y="40" width="176" height="56" rx="6" fill="#f5f5f5"/>
+<rect x="72" y="40" width="176" height="56" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<rect x="80" y="46" width="36" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+<text x="98" y="55" fill="#2d3142" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">AGENT</text>
+<text x="160" y="72" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Worker</text>
+<text x="160" y="88" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">fresh claude -p</text>
+<rect x="312" y="40" width="176" height="56" rx="6" fill="#f5f5f5"/>
+<rect x="312" y="40" width="176" height="56" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<rect x="320" y="46" width="28" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.40)" stroke-width="0.8"/>
+<text x="334" y="55" fill="#2d3142" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">CORE</text>
+<text x="400" y="72" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">Loop</text>
+<text x="400" y="88" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">Node process</text>
+<rect x="552" y="40" width="176" height="56" rx="6" fill="#f5f5f5"/>
+<rect x="552" y="40" width="176" height="56" rx="6" fill="rgba(45,49,66,0.05)" stroke="#4f5d75" stroke-width="1"/>
+<rect x="560" y="46" width="36" height="12" rx="2" fill="transparent" stroke="rgba(79,93,117,0.50)" stroke-width="0.8"/>
+<text x="578" y="55" fill="#4f5d75" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">STATE</text>
+<text x="640" y="72" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">tasks.json</text>
+<text x="640" y="88" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">+ answers.md</text>
+<rect x="792" y="40" width="176" height="56" rx="6" fill="#f5f5f5"/>
+<rect x="792" y="40" width="176" height="56" rx="6" fill="rgba(45,49,66,0.03)" stroke="rgba(45,49,66,0.30)" stroke-width="1"/>
+<rect x="800" y="46" width="24" height="12" rx="2" fill="transparent" stroke="rgba(45,49,66,0.22)" stroke-width="0.8"/>
+<text x="812" y="55" fill="#5a6580" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">EXT</text>
+<text x="880" y="72" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">ntfy</text>
+<text x="880" y="88" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">push to phone</text>
+<rect x="1032" y="40" width="176" height="56" rx="6" fill="#f5f5f5"/>
+<rect x="1032" y="40" width="176" height="56" rx="6" fill="rgba(191,69,32,0.08)" stroke="#bf4520" stroke-width="1"/>
+<rect x="1040" y="46" width="24" height="12" rx="2" fill="transparent" stroke="rgba(191,69,32,0.50)" stroke-width="0.8"/>
+<text x="1052" y="55" fill="#bf4520" font-size="7" font-family="'Geist Mono', monospace" text-anchor="middle" letter-spacing="0.08em">YOU</text>
+<text x="1120" y="72" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', sans-serif" text-anchor="middle">You · Desk</text>
+<text x="1120" y="88" fill="#4f5d75" font-size="9" font-family="'Geist Mono', monospace" text-anchor="middle">Remote Control</text>
+<!-- Legend -->
+<line x1="40" y1="624" x2="1240" y2="624" stroke="rgba(45,49,66,0.10)" stroke-width="0.8"/>
+<text x="40" y="640" fill="#4f5d75" font-size="8" font-family="'Geist Mono', monospace" letter-spacing="0.18em">LEGEND</text>
+<line x1="40" y1="657" x2="68" y2="657" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<text x="76" y="660" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Call / write</text>
+<line x1="168" y1="657" x2="196" y2="657" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+<text x="204" y="660" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Return</text>
+<line x1="264" y1="657" x2="292" y2="657" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arrow-open)"/>
+<text x="300" y="660" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Async notification</text>
+<line x1="408" y1="657" x2="436" y2="657" stroke="#bf4520" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+<text x="444" y="660" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Task resumes with the answer</text>
+<rect x="608" y="651" width="8" height="12" fill="rgba(45,49,66,0.06)" stroke="#4f5d75" stroke-width="0.8"/>
+<text x="624" y="660" fill="#4f5d75" font-size="8.5" font-family="'Geist', sans-serif">Active</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

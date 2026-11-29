@@ -1,0 +1,120 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { runLoop } from '../plugin/lib/loop.mjs';
+import { answerTask, skipTask, retryTask, requestStop, statusText, initWorkspace } from '../plugin/lib/commands.mjs';
+import { loadProject, readTasks, paths } from '../plugin/lib/workspace.mjs';
+import { validateTasks } from '../plugin/lib/tasks.mjs';
+import { runShell } from '../plugin/lib/exec.mjs';
+import { workspace, task, tempDir } from './helpers.mjs';
+
+function deps(behaviour = {}) {
+  const notes = [];
+  return {
+    notes,
+    d: {
+      runShell,
+      now: () => new Date().toISOString(),
+      notify: async (n) => notes.push(n),
+      runAgent: async ({ role, task: t, cwd, resultPath }) => {
+        if (role === 'review') writeFileSync(resultPath, JSON.stringify({ verdict: 'pass' }));
+        else if (behaviour[t.id] === 'question' && !t.answered) writeFileSync(resultPath, JSON.stringify({ outcome: 'question', question: `about ${t.id}?` }));
+        else {
+          writeFileSync(join(cwd, `${t.id}.txt`), 'ok\n');
+          writeFileSync(resultPath, JSON.stringify({ outcome: 'done', summary: 'ok' }));
+        }
+        return { costUsd: 0.1 };
+      },
+    },
+  };
+}
+
+test('runLoop runs every task, writes a heartbeat and reports finished', async () => {
+  const { ws } = workspace([task('A'), task('B', { depends_on: ['A'] })]);
+  const { d, notes } = deps();
+  const end = await runLoop({ ws, cfg: loadProject(ws), deps: d, pollMs: 10 });
+  assert.equal(end.state, 'done');
+  assert.deepEqual(readTasks(ws).tasks.map((t) => t.status), ['done', 'done']);
+  const hb = JSON.parse(readFileSync(paths(ws).heartbeat, 'utf8'));
+  assert.equal(hb.state, 'finished');
+  assert.equal(hb.pid, process.pid);
+  assert.ok(notes.some((n) => n.kind === 'finished'));
+  assert.ok(notes.some((n) => n.kind === 'started'));
+});
+
+test('runLoop waits for answers instead of exiting, then picks the answered task up', async () => {
+  const { ws } = workspace([task('A')]);
+  const { d, notes } = deps({ A: 'question' });
+  const loop = runLoop({ ws, cfg: loadProject(ws), deps: d, pollMs: 20 });
+  // wait until the loop parks A
+  for (let i = 0; i < 100 && readTasks(ws).tasks[0].status !== 'needs-human'; i++) await new Promise((r) => setTimeout(r, 20));
+  assert.equal(readTasks(ws).tasks[0].status, 'needs-human');
+  await answerTask(ws, 'A', 'yes, show it');
+  const end = await loop;
+  assert.equal(end.state, 'done');
+  assert.match(readFileSync(paths(ws).answers, 'utf8'), /## A .*\nQ: about A\?\nA: yes, show it/);
+  assert.equal(notes.filter((n) => n.kind === 'waiting').length, 1, 'one waiting notice, not one per poll');
+});
+
+test('requestStop ends a waiting loop cleanly', async () => {
+  const { ws } = workspace([task('A')]);
+  const { d, notes } = deps({ A: 'question' });
+  const loop = runLoop({ ws, cfg: loadProject(ws), deps: d, pollMs: 20 });
+  for (let i = 0; i < 100 && readTasks(ws).tasks[0].status !== 'needs-human'; i++) await new Promise((r) => setTimeout(r, 20));
+  requestStop(ws);
+  const end = await loop;
+  assert.equal(end.state, 'stopped');
+  assert.ok(notes.some((n) => n.kind === 'stopped'));
+  assert.equal(JSON.parse(readFileSync(paths(ws).heartbeat, 'utf8')).state, 'stopped');
+});
+
+test('answerTask only answers a task that asked, and marks it answered', async () => {
+  const { ws } = workspace([task('A'), task('B', { status: 'needs-human', question: 'q?' })]);
+  await assert.rejects(answerTask(ws, 'A', 'x'), /A is todo, not waiting for an answer/);
+  await answerTask(ws, 'B', 'go with option 2');
+  const b = readTasks(ws).tasks[1];
+  assert.equal(b.status, 'todo');
+  assert.equal(b.answered, true);
+});
+
+test('skipTask and retryTask', async () => {
+  const { ws } = workspace([task('A', { status: 'blocked', attempts: 3 }), task('B')]);
+  await skipTask(ws, 'B', 'not needed');
+  assert.equal(readTasks(ws).tasks[1].status, 'skipped');
+  await retryTask(ws, 'A');
+  const a = readTasks(ws).tasks[0];
+  assert.equal(a.status, 'todo');
+  assert.equal(a.attempts, 0);
+  await assert.rejects(skipTask(ws, 'Z'), /no task Z/);
+});
+
+test('statusText lists questions first and shows counts and spend', async () => {
+  const { ws } = workspace([task('A', { status: 'done' }), task('B', { status: 'needs-human', question: 'refund?' }), task('C', { status: 'blocked', blockedReason: 'verify failed' })]);
+  const s = statusText(ws);
+  assert.match(s, /1\/3 done/);
+  assert.match(s, /WAITING ON YOU/);
+  assert.ok(s.indexOf('B: refund?') < s.indexOf('C'), 'questions come first');
+  assert.match(s, /C .*verify failed/);
+});
+
+test('initWorkspace writes a valid skeleton and refuses to overwrite', () => {
+  const dir = tempDir('init-');
+  initWorkspace(dir, { run: 'order-edit' });
+  for (const f of ['loop.config.json', 'prd.md', 'tasks.json', 'progress.md', 'answers.md', '.gitignore']) assert.ok(existsSync(join(dir, f)), f);
+  const cfg = JSON.parse(readFileSync(join(dir, 'loop.config.json'), 'utf8'));
+  assert.equal(cfg.run, 'order-edit');
+  assert.deepEqual(validateTasks(JSON.parse(readFileSync(join(dir, 'tasks.json'), 'utf8')), Object.keys(cfg.repos)), []);
+  assert.throws(() => initWorkspace(dir, { run: 'order-edit' }), /already/);
+});
+
+test('the heartbeat round counter counts rounds, not waiting polls', async () => {
+  const { ws } = workspace([task('A')]);
+  const { d } = deps({ A: 'question' });
+  const loop = runLoop({ ws, cfg: loadProject(ws), deps: d, pollMs: 10 });
+  for (let i = 0; i < 100 && readTasks(ws).tasks[0].status !== 'needs-human'; i++) await new Promise((r) => setTimeout(r, 20));
+  await new Promise((r) => setTimeout(r, 200)); // ~20 polls
+  requestStop(ws);
+  await loop;
+  assert.equal(JSON.parse(readFileSync(paths(ws).heartbeat, 'utf8')).round, 1);
+});

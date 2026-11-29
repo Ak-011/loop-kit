@@ -1,0 +1,135 @@
+# loop-kit
+
+Hand Claude Code a PRD, walk away, and come back to finished, reviewed, locally committed work. The loop pings your phone when it needs a decision.
+
+loop-kit is a Claude Code plugin. It takes a PRD, breaks it into small tasks with testable acceptance criteria, and works through them one by one:
+
+- **A fresh agent per task**, so no context rot. What earlier tasks learned is passed on in `progress.md`.
+- **Machine checks decide "done".** The loop runs each task's verify command and the repo's check itself; it never takes the agent's word for it.
+- **An independent reviewer** (another fresh agent) reads the diff against the acceptance criteria.
+- **Local commits only**, on a `loop/<run>` branch. `git push` is blocked; pushing stays with you.
+- **It doesn't get stuck on you.** A question parks that task, notifies your phone and the loop moves on. Three failed attempts block the task and notify you.
+- **Phone first:** push notifications (ntfy or Slack), plus a *desk*: a Claude Code Remote Control session you talk to from the Claude app ("status?", "B: use the blue one").
+- **A live monitor** at `http://127.0.0.1:4400` that updates every second from hook events, with a watchdog that tells you if the loop dies or stalls.
+
+![How the pieces talk](docs/diagrams/architecture.png)
+
+## Install (once per laptop)
+
+You need Claude Code 2.1+, Node 20+ and git, on macOS, Linux or WSL.
+
+```sh
+claude plugin marketplace add Ak-011/loop-kit
+claude plugin install loop-kit@loop-kit
+```
+
+Then, in Claude Code:
+
+```
+/loop-kit:setup
+```
+
+Setup asks how to reach you (ntfy is recommended: free, two minutes), sends a test notification, installs the `loop-kit` command into `~/.local/bin`, and runs `loop-kit doctor`.
+
+## Use it
+
+```sh
+loop-kit init ~/work/order-edit        # one folder per PRD
+cd ~/work/order-edit
+# 1. put the PRD in prd.md
+# 2. list your repos in loop.config.json
+```
+
+```jsonc
+// loop.config.json
+{
+  "run": "order-edit",
+  "repos": {
+    "backend":  { "path": "../os-order",   "check": "npm test",      "method": "superpowers" },
+    "frontend": { "path": "../admin-app",  "check": "npm run check", "method": "pstack" }
+  },
+  "budget": { "perTaskUsd": 3, "perRunUsd": 50 }
+}
+```
+
+Then, in Claude Code from that folder:
+
+```
+/loop-kit:plan     # PRD → tasks.json: asks open questions now, contract first, you approve
+/loop-kit:start    # preflight (every repo check must be green), then starts in the background
+```
+
+Before you leave, open a terminal tab in the workspace and run `loop-kit desk`. Then open the "loop-desk-<run>" session in the Claude app on your phone.
+
+![PRD to PR](docs/diagrams/timeline.png)
+
+## One round
+
+![One round](docs/diagrams/round.png)
+
+1. Pick the first `todo` task whose dependencies are done.
+2. Start a fresh `claude -p` worker in that repo with the task, the PRD path, `progress.md`, your answers and notes from earlier attempts. It works test-first and writes a result file: `done`, `question` or `stuck`.
+3. **Verify:** the loop runs `task.verify` and the repo's `check`. Red means a failed attempt.
+4. **Review:** a fresh reviewer agent gets the staged diff and the acceptance criteria and answers pass or fail with reasons.
+5. **Commit** on `loop/<run>` with `[Feature]: <id> <title>`. The repo's own commit hooks are one more gate.
+6. A failure goes back to `todo` with the reason in its notes (the next attempt reads them). After `maxAttempts` (3) the task is **blocked**: its leftovers are stashed and you are notified.
+
+When only questions and blocked tasks are left, the loop **waits** (polling every 30 s) instead of exiting, so an answer from your phone resumes it. Auth or credit errors stop the loop at once without using up attempts; rate limits back off.
+
+## Answering from your phone
+
+![Answering from the phone](docs/diagrams/phone-answer.png)
+
+| You say to the desk | It runs |
+|---|---|
+| "status?" | `loop-kit status` |
+| "FE-04: show the refund line under the total" | `loop-kit answer FE-04 "..."` |
+| "always use the sandbox store" | `loop-kit note "..."` (every future worker reads it) |
+| "BE-09 is not needed" | `loop-kit skip BE-09` |
+| "try BE-07 again" | `loop-kit retry BE-07` |
+| "stop" | `loop-kit stop` |
+
+## Commands
+
+```
+loop-kit setup | doctor [--checks]
+loop-kit init [dir] | validate | start [--background] [--once] | status [--json]
+loop-kit monitor | desk
+loop-kit answer <ID> "<answer>" | note "<text>" | skip <ID> | retry <ID> | stop | notify-test
+```
+
+## Configuration (`loop.config.json`)
+
+| Key | Default | Meaning |
+|---|---|---|
+| `run` | (required) | kebab-case name; the branch is `loop/<run>` |
+| `repos.<name>.path` / `.check` / `.method` | (required) / (required) / `none` | repo folder relative to the workspace, the command that must stay green, and a hint: `pstack`, `superpowers` or `none` |
+| `budget.perTaskUsd` / `perRunUsd` | 3 / 50 | `--max-budget-usd` per agent call; the loop stops when the run total is reached |
+| `maxAttempts` | 3 | failed attempts before a task is blocked |
+| `commitMessage` | `[Feature]: {id} {title}` | must satisfy your repos' commit hooks |
+| `permissionMode` | `auto` | Claude Code permission mode for agents |
+| `model` | Claude Code default | model for agents |
+| `useApiKey` | `false` | agents use your logged-in subscription; `true` keeps `ANTHROPIC_API_KEY` |
+| `agentTimeoutMin` / `verifyTimeoutMin` | 45 / 20 | kill limits |
+| `pollSec`, `backoffSec`, `stallMin` | 30, 120, 10 | waiting poll, rate-limit backoff, watchdog stall alarm |
+| `preflight` | `[]` | extra commands that must pass before start (for example a token check) |
+| `notifyOn` | needs-human, blocked, waiting, finished, stopped, stalled, died, started | which events reach your phone |
+| `monitorPort` | 4400 | local monitor port |
+
+Your notifier lives in `~/.config/loop-kit/config.json` (owner-only), never in a repo.
+
+## Safety
+
+- Agents get loop-only settings through `--settings`: a hook that logs events and blocks `git push` in any spelling, plus a deny rule. Your normal Claude Code sessions are untouched.
+- The loop only touches its own branch, and it refuses to start on a repo with uncommitted changes it didn't make.
+- Notifications carry task ids, titles and questions, never code or secrets.
+- Budget limits apply per agent call and per run.
+
+## Develop
+
+```sh
+npm test                 # node:test, no dependencies
+LOOP_KIT_HOME=$PWD/plugin loop-kit help    # run the CLI from a clone
+```
+
+MIT licensed.

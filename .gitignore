@@ -1,0 +1,4 @@
+node_modules/
+.loop/
+.DS_Store
+*.tmp
