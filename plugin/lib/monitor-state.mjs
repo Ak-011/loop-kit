@@ -48,6 +48,7 @@ export function buildState(ws, { events = 120 } = {}) {
   const loop = hb ? { ...hb, alive: pidAlive(hb.pid) } : { alive: false, state: 'not started' };
   return {
     run: cfg.run,
+    branch: cfg.branchName,
     repos: Object.keys(cfg.repos),
     counts: counts(doc),
     spentUsd: doc.spentUsd ?? 0,

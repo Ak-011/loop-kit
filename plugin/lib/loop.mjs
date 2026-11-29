@@ -23,8 +23,13 @@ export async function runLoop({ ws, cfg, deps, pollMs = 30_000, once = false, ba
   const roundDeps = {
     ...deps,
     runAgent: async (args) => {
-      beat({ task: args.task.id, role: args.role });
+      beat({ task: args.task.id, role: args.role, stage: args.role });
       return deps.runAgent(args);
+    },
+    // the monitor's pipeline shows which gate a task is in
+    runShell: async (cmd, opts) => {
+      beat({ stage: /^git commit\b/.test(cmd) ? 'commit' : 'verify' });
+      return deps.runShell(cmd, opts);
     },
   };
 
@@ -56,14 +61,14 @@ export async function runLoop({ ws, cfg, deps, pollMs = 30_000, once = false, ba
   let waitingNotified = false;
   let backoffs = 0;
   const finish = async (state, kind, title, message) => {
-    beat({ state, task: null, role: null });
+    beat({ state, task: null, role: null, stage: null });
     await deps.notify({ kind, title, message });
     return { state: state === 'finished' ? 'done' : state, message };
   };
 
   try {
     for (;;) {
-      beat({ state: 'running' });
+      beat({ state: 'running', stage: 'pick' });
       const r = await runRound({ ws, cfg, deps: roundDeps });
       if (r.state !== 'backoff') backoffs = 0;
       if (r.state === 'backoff') {
@@ -89,7 +94,7 @@ export async function runLoop({ ws, cfg, deps, pollMs = 30_000, once = false, ba
           });
           waitingNotified = true;
         }
-        beat({ state: 'waiting', task: null, role: null });
+        beat({ state: 'waiting', task: null, role: null, stage: null });
         await sleep(pollMs);
         continue;
       }

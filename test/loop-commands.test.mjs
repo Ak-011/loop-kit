@@ -155,3 +155,16 @@ test('hold window: approve starts at once, stop cancels', async () => {
     assert.equal(readTasks(ws).tasks[0].status, 'todo', 'nothing ran');
   }
 });
+
+test('heartbeat reports the stage: implement, verify, review, commit', async () => {
+  const { ws } = workspace([task('A')]);
+  const { d } = deps();
+  const seen = [];
+  const peek = () => JSON.parse(readFileSync(paths(ws).heartbeat, 'utf8')).stage;
+  const inner = d.runAgent;
+  d.runAgent = async (args) => (seen.push(peek()), inner(args));
+  d.runShell = async (cmd, opts) => (seen.push(peek()), runShell(cmd, opts));
+  await runLoop({ ws, cfg: loadProject(ws), deps: d, pollMs: 10 });
+  assert.deepEqual([...new Set(seen)], ['implement', 'verify', 'review', 'commit']);
+  assert.equal(peek(), null, 'cleared when finished');
+});
