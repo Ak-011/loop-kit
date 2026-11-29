@@ -12,6 +12,29 @@ loop-kit is a Claude Code plugin. It takes a PRD, breaks it into small tasks wit
 - **Phone first:** push notifications (ntfy or Slack), plus a *desk*: a Claude Code Remote Control session you talk to from the Claude app ("status?", "B: use the blue one").
 - **A live monitor** at `http://127.0.0.1:4400`, updated every second: **PRD progress** by the PRD's own sections (acceptance points done, and sections no task covers), every task's own loop (pick, implement, verify, review, commit) in one view with dependency lines between tasks, tokens per task and per run, your Claude plan usage, and buttons to answer, pause or resume a task or the whole loop, retry, skip, stop and start. Each task opens in tabs (overview, attempts, activity, tokens, conversation), and you can leave a **hint** for the next worker on that task, or hint and retry in one click. The **task map** draws the tasks the way the README's architecture diagram does: one box per task (status tag, title, its own five-step loop as dots) and arrows for "this must finish first", routed so no arrow passes behind a box; hover a task to light up its connections, or switch to the List view. A progress chart shows every task as a point on one line (done in ink, the rest in grey); hover or click a point and a live card opens over it with what that task is doing right now. **Change the order any time**: Do next (from the chart, a row or the task panel) puts a task first, together with the unfinished tasks it waits for, or drag a waiting task above another. **Stop now** stops the agent on the running task (the attempt is given back) so another task can go first. Keys: `j`/`k` move, `enter` open, `a` answer, `?` shortcuts. A watchdog tells you if the loop dies or stalls.
 
+## What it looks like
+
+The live monitor at `http://127.0.0.1:4400` (a demo run: one task done, one waiting on a question):
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/monitor-dark.png">
+  <img alt="loop-kit monitor: PRD progress, the progress line with the active task raised, the task map with each task's loop as dots, and the plan usage on the left" src="docs/screenshots/monitor-light.png">
+</picture>
+
+When the loop needs a decision it says so in red, with the question, the worker's recommendation and an answer box:
+
+<img alt="The loop is waiting for you: a question card with a recommended answer and Send buttons" src="docs/screenshots/needs-you.png">
+
+Click any task for its panel: its own loop, actions (answer, pause, do next, stop now, hint + retry) and tabs for tries, activity, tokens and the conversation:
+
+<img alt="Task panel for D-02 with its loop, the question, a hint box, acceptance points and dependencies" src="docs/screenshots/task-panel.png">
+
+It works on a phone too:
+
+<img alt="The monitor on a phone" src="docs/screenshots/phone.png" width="320">
+
+## How it fits together
+
 ![How the pieces talk](docs/diagrams/architecture.png)
 
 ## Install (once per laptop)
