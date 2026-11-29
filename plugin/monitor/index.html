@@ -272,7 +272,7 @@
   .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 100vw); background: var(--paper); border-left: 1px solid var(--rule-solid); z-index: 9; display: flex; flex-direction: column; transform: translateX(100%); transition: transform .18s ease-out; }
   .drawer.open { transform: none; }
   @media (prefers-reduced-motion: reduce) { .drawer { transition: none; } .lstate.running i, .flow { animation: none !important; } }
-  .dtop { padding: 18px 20px 14px; display: grid; gap: 12px; border-bottom: 1px solid var(--rule); }
+  .dtop { padding: 18px 20px 14px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; border-bottom: 1px solid var(--rule); }
   .dtop .r1 { display: flex; align-items: flex-start; gap: 10px; }
   .dtop h3 { font: 600 19px/1.3 var(--sans); margin: 0; flex: 1; }
   .dtop h3 .mono { font-weight: 500; color: var(--soft); margin-right: 8px; font-size: 14px; }
@@ -283,10 +283,10 @@
   .why.bad { background: var(--bad-tint); border-left-color: var(--bad); }
   .dact { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .dact input { flex: 1 1 200px; }
-  .dbody { padding: 18px 20px 28px; overflow-y: auto; flex: 1; display: grid; gap: 22px; align-content: start; }
+  .dbody { padding: 18px 20px 28px; overflow-y: auto; flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; align-content: start; }
   h4 { font: 500 10px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--soft); margin: 0 0 10px; }
   .check { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-  .check li { display: grid; grid-template-columns: 20px 1fr auto; gap: 8px; align-items: baseline; }
+  .check li { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 8px; align-items: baseline; }
   .check b { font: 600 13px/1.45 var(--mono); color: var(--idle); }
   .check .tagx { font: 11px/1 var(--mono); color: var(--soft); }
   .check li.ok b, .check li.ok .tagx { color: var(--ok); } .check li.bad b, .check li.bad .tagx { color: var(--bad); }
@@ -343,8 +343,17 @@
   .mapbox svg { display: block; margin: 0 auto; }
   .mnode { cursor: pointer; outline: none; }
   .mnode:hover .mbox, .mnode:focus-visible .mbox { stroke-width: 1.8; }
-  .mapbox svg.focus .medge:not(.on) { opacity: .14; }
-  .mapbox svg.focus .mnode:not(.on) { opacity: .45; }
+  .mapbox svg.focus .medge:not(.on) { opacity: .07; }
+  .mapbox svg.focus .mnode:not(.on) { opacity: .3; }
+  .mapbox svg.focus path.medge.on { stroke-width: 2; }
+  .mring { opacity: 0; transition: opacity .15s; }
+  .mnode.me .mring { opacity: 1; }
+  .mapcap { display: flex; align-items: baseline; gap: 14px; min-height: 34px; padding: 8px 2px; font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; }
+  .mapcap b { font: 600 12px/1 var(--mono); color: var(--ink); }
+  .mapcap .tt { color: var(--ink); font-weight: 500; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .mapcap .rel { display: inline-flex; align-items: center; gap: 6px; flex: none; }
+  .mapcap .rel i { width: 14px; height: 0; border-top: 1.6px solid var(--ink); }
+  .mapcap .rel i.down { border-top-style: dashed; border-color: var(--soft); }
   .medge, .mnode { transition: opacity .15s; }
   .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   .theme { display: inline-flex; border: 1px solid var(--rule-solid); border-radius: 8px; padding: 2px; gap: 2px; }
@@ -408,7 +417,7 @@
         <h2>Tasks</h2>
         <div class="toolbar"><span class="viewsw" role="group" aria-label="View"><button data-view="map" aria-pressed="true">Map</button><button data-view="list" aria-pressed="false">List</button></span><div class="filters" id="filters"></div></div>
       </div>
-      <div class="mapbox" id="mapbox"></div>
+      <div class="mapcap" id="mapcap" aria-live="polite"></div><div class="mapbox" id="mapbox"></div>
       <div class="tlist" id="tlist" hidden>
         <div class="thead"><span></span><span>Task</span><span class="stages"><span>Pick</span><span>Build</span><span>Verify</span><span>Review</span><span>Commit</span></span><span>Status</span><span class="num">Tries</span><span class="num">Tokens</span><span class="num">Cost</span><span></span></div>
         <div id="rows"></div>
@@ -500,7 +509,33 @@ function kindOf(t, s) {
 }
 const KCOL = { done: 'ok', now: 'accent', asking: 'ask', blocked: 'bad', paused: 'hold', todo: 'idle', skipped: 'idle' };
 const KLABEL = { done: 'done', now: 'now', asking: 'asking you', blocked: 'blocked', paused: 'paused', todo: 'waiting', skipped: 'skipped' };
-const unmet = (t, s) => { const byId = new Map(s.tasks.map((x) => [x.id, x])); return (t.depends_on || []).filter((d) => !['done', 'skipped'].includes(byId.get(d)?.status)); };
+// the dependency graph with shortcuts removed: A→C is dropped when A→B→C already says it
+const graphCache = new WeakMap();
+function graphOf(tasks) {
+  if (graphCache.has(tasks)) return graphCache.get(tasks);
+  const ids = new Set(tasks.map((t) => t.id)), byId = new Map(tasks.map((t) => [t.id, t]));
+  const direct = (id) => [...new Set((byId.get(id)?.depends_on || []).filter((d) => ids.has(d) && d !== id))];
+  const anc = new Map();
+  const up = (id, stack = new Set()) => {
+    if (anc.has(id)) return anc.get(id);
+    const out = new Set();
+    if (stack.has(id)) return out;
+    stack.add(id);
+    direct(id).forEach((d) => { out.add(d); up(d, stack).forEach((x) => out.add(x)); });
+    stack.delete(id); anc.set(id, out); return out;
+  };
+  const red = new Map(), down = new Map(tasks.map((t) => [t.id, new Set()]));
+  tasks.forEach((t) => { const ds = direct(t.id); red.set(t.id, ds.filter((d) => !ds.some((o) => o !== d && up(o).has(d)))); up(t.id).forEach((a) => down.get(a).add(t.id)); });
+  const g = { red, up, down };
+  graphCache.set(tasks, g);
+  return g;
+}
+// the closest unfinished tasks this one waits for (not their own dependencies again)
+const unmet = (t, s) => {
+  const byId = new Map(s.tasks.map((x) => [x.id, x])), g = graphOf(s.tasks);
+  const w = (t.depends_on || []).filter((d) => byId.has(d) && !['done', 'skipped'].includes(byId.get(d).status));
+  return w.filter((d) => !w.some((o) => o !== d && g.up(o).has(d)));
+};
 function stagesOf(t, s) {
   const out = Object.fromEntries(STAGES.map((k) => [k, 'idle']));
   const upTo = (k) => STAGES.slice(0, STAGES.indexOf(k)).forEach((x) => (out[x] = 'done'));
@@ -786,71 +821,103 @@ const NODE = { // per status: fill, stroke, tag colour, dash (diagram-design nod
 function renderMap(s) {
   const tasks = visibleTasks(s);
   const box = $('mapbox');
-  if (!tasks.length) { box.innerHTML = '<div class="empty" style="padding:18px">No tasks match this filter.</div>'; return; }
-  const ids = new Set(tasks.map((t) => t.id)), byId = new Map(tasks.map((t) => [t.id, t]));
-  const deps = (t) => (t.depends_on || []).filter((d) => ids.has(d));
+  if (!tasks.length) { box.innerHTML = '<div class="empty" style="padding:18px">No tasks match this filter.</div>'; box.dataset.sig = ''; mapGraph = null; focusMap(null); return; }
+  const byId = new Map(tasks.map((t) => [t.id, t])), g = graphOf(tasks);
+  mapGraph = g;
+  const deps = (t) => g.red.get(t.id);
   const level = new Map();
   const lv = (t, seen = new Set()) => { if (level.has(t.id)) return level.get(t.id); if (seen.has(t.id)) return 0; seen.add(t.id); const ds = deps(t).map((d) => byId.get(d)); const l = ds.length ? 1 + Math.max(...ds.map((d) => lv(d, seen))) : 0; level.set(t.id, l); return l; };
   tasks.forEach((t) => lv(t));
   const cols = [];
   tasks.forEach((t) => (cols[level.get(t.id)] ||= []).push(t));
-  // order each column by where its dependencies sit (fewer crossings)
-  const rowOf = new Map();
+  // order each column by where its dependencies sit (fewer crossings); tasks that unlock more go on top
+  const rowOf = new Map(), kids = (t) => g.down.get(t.id).size;
   cols.forEach((col, c) => {
-    if (c) col.sort((a, b) => avg(a) - avg(b));
+    if (c) col.sort((a, b) => avg(a) - avg(b) || kids(b) - kids(a));
     col.forEach((t, r) => rowOf.set(t.id, r));
   });
   function avg(t) { const ds = deps(t); return ds.length ? ds.reduce((a, d) => a + rowOf.get(d), 0) / ds.length : 0; }
-  const NW = 216, NH = 76, GAP = 112, RG = 40, PX = 28, PY = 40, LEG = 64;
+  const NW = 216, NH = 76, GAP = 80, RG = 32, PX = 28, PY = 40, LEG = 64, PITCH = NH + RG;
   const R = Math.max(...cols.map((c) => c.length));
   const W = PX * 2 + cols.length * NW + (cols.length - 1) * GAP;
   const H = PY + R * NH + (R - 1) * RG + 32 + LEG;
   const pos = new Map();
-  cols.forEach((col, c) => col.forEach((t, r) => pos.set(t.id, { x: PX + c * (NW + GAP), y: PY + r * (NH + RG), c, r })));
-  const edges = [];
-  tasks.forEach((t) => deps(t).forEach((d) => edges.push({ from: d, to: t.id })));
-  // fan the attach points on each box edge
-  const outs = new Map(), ins = new Map();
-  edges.forEach((e) => { (outs.get(e.from) || outs.set(e.from, []).get(e.from)).push(e); (ins.get(e.to) || ins.set(e.to, []).get(e.to)).push(e); });
-  outs.forEach((l) => l.sort((a, b) => pos.get(a.to).y - pos.get(b.to).y));
-  ins.forEach((l) => l.sort((a, b) => pos.get(a.from).y - pos.get(b.from).y));
-  const port = (list, e, p) => p.y + Math.round((NH * (list.indexOf(e) + 1)) / (list.length + 1));
-  // lanes: every edge gets its own vertical in each gap it uses
-  const laneUse = new Map(); // gap index -> count
-  const lane = (g) => { const n = laneUse.get(g) || 0; laneUse.set(g, n + 1); return n; };
-  const chanUse = new Map();
+  cols.forEach((col, c) => col.forEach((t, r) => pos.set(t.id, { x: PX + c * (NW + GAP), y: PY + r * PITCH, c, r })));
+  const gx = (c) => PX + c * (NW + GAP) + NW; // left edge of the gap after column c
+  // tasks that wait for exactly the same tasks share one bus instead of one line each
+  const groups = new Map();
+  tasks.forEach((t) => { const ds = [...deps(t)].sort(); if (!ds.length) return; const k = ds.join('|'); (groups.get(k) || groups.set(k, { src: ds, dst: [] }).get(k)).dst.push(t.id); });
+  const G = [...groups.values()];
+  G.forEach((gr) => { gr.c = pos.get(gr.dst[0]).c; gr.my = gr.dst.reduce((a, d) => a + pos.get(d).y, 0) / gr.dst.length; });
+  // fan the out ports: one per bus a task feeds, ordered by where that bus goes
+  const outs = new Map();
+  G.forEach((gr) => gr.src.forEach((sid) => (outs.get(sid) || outs.set(sid, []).get(sid)).push(gr)));
+  outs.forEach((l) => l.sort((a, b) => a.c - b.c || a.my - b.my));
+  const outY = (sid, gr) => { const l = outs.get(sid), p = pos.get(sid); return p.y + Math.round((NH * (l.indexOf(gr) + 1)) / (l.length + 1)); };
+  const laneUse = new Map(), lane = (gap) => { const n = laneUse.get(gap) || 0; laneUse.set(gap, n + 1); return n; };
+  const laneX = (gap, n) => gx(gap) + 20 + (n % 4) * 12;
+  const chanUse = new Map(), chanY = (r) => { const k = chanUse.get(r) || 0; chanUse.set(r, k + 1); return PY + r * PITCH - RG / 2 + ((k % 3) - 1) * 6; };
   const curId = s.loop.alive && s.loop.state === 'running' ? s.loop.task : null;
-  let eSvg = '';
-  edges.sort((a, b) => pos.get(a.from).c - pos.get(b.from).c || pos.get(a.to).y - pos.get(b.to).y);
-  edges.forEach((e) => {
-    const a = pos.get(e.from), b = pos.get(e.to), x1 = a.x + NW, x2 = b.x, y1 = port(outs.get(e.from), e, a), y2 = port(ins.get(e.to), e, b);
-    const gx = (c) => PX + c * (NW + GAP) + NW; // left of gap c
-    const l1 = lane(a.c), xl1 = gx(a.c) + 28 + l1 * 14;
-    let pts;
-    if (b.c - a.c === 1) pts = y1 === y2 ? [[x1, y1], [x2 - 2, y2]] : [[x1, y1], [xl1, y1], [xl1, y2], [x2 - 2, y2]];
-    else {
+  const isDone = (id) => ['done', 'skipped'].includes(byId.get(id).status);
+  const segs = [];
+  const seg = (pts, pairs, arrow) => segs.push({ pts, pairs, arrow });
+  G.sort((a, b) => a.c - b.c || a.my - b.my);
+  G.forEach((gr) => {
+    const gap = gr.c - 1, xb = laneX(gap, lane(gap)), x2 = pos.get(gr.dst[0]).x - 2;
+    const pairs = gr.src.flatMap((a) => gr.dst.map((b) => [a, b]));
+    // where each source joins the bus
+    const join = new Map();
+    gr.src.forEach((sid) => {
+      const a = pos.get(sid), y1 = outY(sid, gr), x1 = a.x + NW;
+      const mine = pairs.filter((p) => p[0] === sid);
+      if (a.c === gap) { join.set(sid, y1); if (!(gr.src.length === 1 && gr.dst.length === 1)) seg([[x1, y1], [xb, y1]], mine); return; }
       // skip columns through the free channel between rows, never behind a box
-      const chRow = Math.min(b.r, a.r), cy0 = PY + chRow * (NH + RG) - RG / 2;
-      const k = chanUse.get(chRow) || 0; chanUse.set(chRow, k + 1);
-      const cy = cy0 + (k % 3) * 8 - 8;
-      const xl2 = gx(b.c - 1) + GAP - 28 - lane(b.c - 1) * 14;
-      pts = [[x1, y1], [xl1, y1], [xl1, cy], [xl2, cy], [xl2, y2], [x2 - 2, y2]];
+      const xl = laneX(a.c, lane(a.c)), cy = chanY(a.r);
+      join.set(sid, cy);
+      if (!(gr.src.length === 1 && gr.dst.length === 1)) seg([[x1, y1], [xl, y1], [xl, cy], [xb, cy]], mine);
+      else join.set(sid, { pre: [[x1, y1], [xl, y1], [xl, cy]], y: cy });
+    });
+    if (gr.src.length === 1 && gr.dst.length === 1) {
+      // a single line: one rounded path
+      const sid = gr.src[0], b = pos.get(gr.dst[0]), y2 = b.y + NH / 2, j = join.get(sid);
+      const pre = typeof j === 'object' ? j.pre : [[pos.get(sid).x + NW, j]], jy = typeof j === 'object' ? j.y : j;
+      const pts = jy === y2 && pre.length === 1 ? [pre[0], [x2, y2]] : [...pre, [xb, jy], [xb, y2], [x2, y2]];
+      seg(pts, pairs, true);
+      return;
     }
-    const src = byId.get(e.from), live = e.to === curId, done = ['done', 'skipped'].includes(src.status);
+    // the bus: trunk pieces between consecutive joins, each knowing which pairs run through it
+    const stops = [...new Set([...gr.src.map((sid) => join.get(sid)), ...gr.dst.map((d) => pos.get(d).y + NH / 2)])].sort((p, q) => p - q);
+    for (let i = 0; i < stops.length - 1; i++) {
+      const lo = stops[i], hi = stops[i + 1];
+      const thru = pairs.filter(([a, b]) => { const ya = join.get(a), yb = pos.get(b).y + NH / 2; return Math.min(ya, yb) <= lo && Math.max(ya, yb) >= hi; });
+      if (thru.length) seg([[xb, lo], [xb, hi]], thru);
+    }
+    gr.dst.forEach((d) => { const y2 = pos.get(d).y + NH / 2; seg([[xb, y2], [x2, y2]], pairs.filter((p) => p[1] === d), true); });
+    stops.forEach((y) => segs.push({ dot: [xb, y], pairs: pairs.filter(([a, b]) => join.get(a) === y || pos.get(b).y + NH / 2 === y || (Math.min(join.get(a), pos.get(b).y + NH / 2) < y && Math.max(join.get(a), pos.get(b).y + NH / 2) > y)) }));
+  });
+  let eSvg = '';
+  segs.forEach((sg) => {
+    const live = sg.pairs.some((p) => p[1] === curId), done = sg.pairs.every((p) => isDone(p[0]));
     const col = live ? 'accent' : done ? 'ink' : 'soft';
-    eSvg += `<path class="medge${live ? ' flow' : ''}" data-from="${esc(e.from)}" data-to="${esc(e.to)}" d="${elbow(pts)}" fill="none" stroke="var(--${col})" stroke-width="${live ? 1.6 : 1.2}" ${live ? 'stroke-dasharray="6,4"' : done ? '' : 'stroke-dasharray="5,4"'} marker-end="url(#mk-${col})"/>`;
+    const dp = esc(sg.pairs.map((p) => p.join('>')).join(' '));
+    if (sg.dot) { eSvg += `<circle class="medge" data-p="${dp}" cx="${sg.dot[0]}" cy="${sg.dot[1]}" r="2.6" fill="var(--${col})"/>`; return; }
+    eSvg += `<path class="medge${live ? ' flow' : ''}" data-p="${dp}" d="${elbow(sg.pts)}" fill="none" stroke="var(--${col})" stroke-width="${live ? 1.6 : 1.2}" ${done && !live ? '' : `stroke-dasharray="${live ? '6,4' : '5,4'}"`} ${sg.arrow ? `marker-end="url(#mk-${col})"` : ''}/>`;
   });
   let nSvg = '';
+  const fit = (str, n) => (str.length > n ? str.slice(0, n - 1) + '…' : str);
   tasks.forEach((t) => {
     const p = pos.get(t.id), kd = kindOf(t, s), st = stagesOf(t, s), [fill, stroke, tagc, dash] = NODE[kd];
     const tag = { now: 'NOW', done: 'DONE', asking: 'ASKING', blocked: 'BLOCKED', paused: 'PAUSED', todo: 'WAITING', skipped: 'SKIPPED' }[kd];
     const tw = tag.length * 6.4 + 14;
-    const title = t.title.length > 25 ? t.title.slice(0, 24) + "…" : t.title;
-    const sub = st.label.length > 24 ? st.label.slice(0, 23) + '…' : st.label;
+    const title = fit(t.title, 25);
+    // the status line has room for 19 mono characters after the stage dots
+    const w = st.label.startsWith('Waits for') ? unmet(t, s) : [];
+    const sub = w.length > 1 && st.label.length > 19 ? fit(`Waits for ${w[0]}`, 16) + ` +${w.length - 1}` : fit(st.label, 19);
     const dots = STAGES.map((k, i) => { const v = st.out[k], cx = p.x + 16 + i * 13, cy = p.y + NH - 16; const c = { done: 'ok', now: 'accent', ask: 'ask', fail: 'bad', warn: 'bad', idle: 'rule-solid', skip: 'rule' }[v]; return v === 'idle' || v === 'skip' ? `<circle cx="${cx}" cy="${cy}" r="3.2" fill="none" stroke="var(--${c})" stroke-width="1.2"/>` : `<circle cx="${cx}" cy="${cy}" r="3.6" fill="var(--${c})"/>`; }).join('');
     nSvg += `<g class="mnode" data-task="${esc(t.id)}" tabindex="0" role="button" aria-label="${esc(t.id)} ${esc(t.title)}, ${KLABEL[kd]}">
       <rect x="${p.x}" y="${p.y}" width="${NW}" height="${NH}" rx="6" fill="var(--paper)"/>
-      <rect class="mbox" x="${p.x}" y="${p.y}" width="${NW}" height="${NH}" rx="6" fill="var(${fill})" stroke="var(${t.id === selected && open ? '--hold' : stroke})" stroke-width="${kd === 'now' ? 1.6 : 1.1}" ${dash ? `stroke-dasharray="${dash}"` : ''}/>
+      <rect class="mbox" x="${p.x}" y="${p.y}" width="${NW}" height="${NH}" rx="6" fill="var(${fill})" stroke="var(${stroke})" stroke-width="${kd === 'now' ? 1.6 : 1.1}" ${dash ? `stroke-dasharray="${dash}"` : ''}/>
+      <rect class="mring" x="${p.x - 4}" y="${p.y - 4}" width="${NW + 8}" height="${NH + 8}" rx="9" fill="none" stroke="var(--hold)" stroke-width="1.6"/>
       <rect x="${p.x + 10}" y="${p.y + 9}" width="${tw}" height="14" rx="2" fill="none" stroke="var(${tagc})" stroke-width="0.9"/>
       <text x="${p.x + 10 + tw / 2}" y="${p.y + 19}" fill="var(${tagc})" font-size="8" font-family="var(--mono)" font-weight="500" text-anchor="middle" letter-spacing="0.08em">${tag}</text>
       <text x="${p.x + NW - 10}" y="${p.y + 19}" fill="var(--soft)" font-size="10" font-family="var(--mono)" text-anchor="end">${esc(t.id)}</text>
@@ -866,19 +933,35 @@ function renderMap(s) {
   leg += `<line x1="${lx + 6}" y1="${ly + 5}" x2="${lx + 34}" y2="${ly + 5}" stroke="var(--ink)" stroke-width="1.2" marker-end="url(#mk-ink)"/><text x="${lx + 42}" y="${ly + 9}" fill="var(--muted)" font-size="11" font-family="var(--sans)">finished first</text>`;
   lx += 130;
   leg += `<line x1="${lx}" y1="${ly + 5}" x2="${lx + 28}" y2="${ly + 5}" stroke="var(--soft)" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#mk-soft)"/><text x="${lx + 36}" y="${ly + 9}" fill="var(--muted)" font-size="11" font-family="var(--sans)">still to finish</text>`;
+  lx += 126;
+  leg += `<circle cx="${lx + 4}" cy="${ly + 5}" r="2.6" fill="var(--soft)"/><line x1="${lx + 4}" y1="${ly - 3}" x2="${lx + 4}" y2="${ly + 13}" stroke="var(--soft)" stroke-width="1.2"/><text x="${lx + 14}" y="${ly + 9}" fill="var(--muted)" font-size="11" font-family="var(--sans)">shared wait</text>`;
   const defs = `<defs>${['ink', 'soft', 'accent'].map((c) => `<marker id="mk-${c}" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="var(--${c})"/></marker>`).join('')}</defs>`;
-  const svg = `<svg id="mapsvg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;min-width:${Math.round(W * 0.78)}px;height:auto" role="img" aria-labelledby="map-title map-desc" xmlns="http://www.w3.org/2000/svg"><title id="map-title">Task map</title><desc id="map-desc">Each task is a box; an arrow means the task on the left must finish first.</desc>${defs}${eSvg}${nSvg}${leg}</svg>`;
-  if (box.dataset.sig === svg) return;
-  box.innerHTML = svg; box.dataset.sig = svg;
-  if (mapHover) focusMap(mapHover);
+  const svg = `<svg id="mapsvg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" style="width:100%;max-width:${W}px;min-width:${Math.round(W * 0.78)}px;height:auto" role="img" aria-labelledby="map-title map-desc" xmlns="http://www.w3.org/2000/svg"><title id="map-title">Task map</title><desc id="map-desc">Each task is a box; an arrow means the task on the left must finish first. Tasks that wait for the same tasks share one line.</desc>${defs}${eSvg}${nSvg}${leg}</svg>`;
+  if (box.dataset.sig !== svg) { box.innerHTML = svg; box.dataset.sig = svg; }
+  focusMap(mapFocus());
 }
-let mapHover = null;
+let mapHover = null, mapGraph = null;
+// hover wins; otherwise the task open in the panel stays traced
+const mapFocus = () => mapHover || (open ? selected : null);
 function focusMap(id) {
-  const svg = $('mapsvg'); if (!svg) return;
+  const svg = $('mapsvg'), cap = $('mapcap');
+  const g = mapGraph, t = id && state?.tasks.find((x) => x.id === id);
+  if (cap) {
+    if (!t || !g?.up(id)) cap.innerHTML = '<span class="soft">Hover or click a task to trace what it waits for and what it unlocks.</span>';
+    else {
+      const up = [...g.up(id)], down = [...g.down.get(id)], open_ = up.filter((x) => !['done', 'skipped'].includes(state.tasks.find((y) => y.id === x)?.status));
+      cap.innerHTML = `<b>${esc(id)}</b> <span class="tt">${esc(t.title)}</span><span class="rel"><i class="up"></i>waits for ${up.length}${up.length ? ` <span class="soft">(${open_.length ? `${open_.length} still open` : 'all finished'})</span>` : ''}</span><span class="rel"><i class="down"></i>unlocks ${down.length}</span>`;
+    }
+  }
+  if (!svg) return;
+  const chainUp = new Set(id && g?.up(id) ? g.up(id) : []), chainDown = new Set(id && g ? g.down.get(id) || [] : []);
   svg.classList.toggle('focus', !!id);
-  const on = new Set(id ? [id] : []);
-  svg.querySelectorAll('.medge').forEach((e) => { const hit = id && (e.dataset.from === id || e.dataset.to === id); e.classList.toggle('on', !!hit); if (hit) { on.add(e.dataset.from); on.add(e.dataset.to); } });
-  svg.querySelectorAll('.mnode').forEach((n) => n.classList.toggle('on', on.has(n.dataset.task)));
+  const hot = ([a, b]) => (chainUp.has(a) && (b === id || chainUp.has(b))) || ((a === id || chainDown.has(a)) && chainDown.has(b));
+  svg.querySelectorAll('.medge').forEach((e) => {
+    const ps = id ? e.dataset.p.split(' ').map((x) => x.split('>')) : [];
+    e.classList.toggle('on', ps.some(hot));
+  });
+  svg.querySelectorAll('.mnode').forEach((n) => { const k = n.dataset.task; n.classList.toggle('on', k === id || chainUp.has(k) || chainDown.has(k)); n.classList.toggle('me', k === id); });
 }
 
 /* ---------- drawer ---------- */
@@ -951,7 +1034,7 @@ function renderDrawer(s) {
   const tabs = [['overview', 'Overview'], ['attempts', `Tries${t.attempts ? ` · ${t.attempts}` : ''}`], ['activity', 'Activity'], ['tokens', 'Tokens'], ['conversation', `Conversation${(s.answers[t.id] || []).length ? ` · ${(s.answers[t.id] || []).length}` : ''}`]];
   const html = `<div class="dtop">
       <div class="r1"><h3><span class="mono">${esc(t.id)}</span>${esc(t.title)}</h3><button class="btn quiet sm" data-close aria-label="Close">${ICON.close}</button></div>
-      <div class="dtrack"><div><div class="thead" style="display:grid;grid-template-columns:repeat(5,64px);height:auto;border:0;padding:0 0 4px;text-align:center;font-size:11px"><span>Pick</span><span>Build</span><span>Verify</span><span>Review</span><span>Commit</span></div>${trackSvg(st.out)}</div><span class="st" style="color:var(--${kd === 'todo' ? 'soft' : KCOL[kd]})">${esc(st.label)}</span></div>
+      <div class="dtrack"><div><div class="thead" style="display:grid;grid-template-columns:repeat(5,64px);column-gap:0;height:auto;border:0;padding:0 0 4px;text-align:center;font-size:11px"><span>Pick</span><span>Build</span><span>Verify</span><span>Review</span><span>Commit</span></div>${trackSvg(st.out)}</div><span class="st" style="color:var(--${kd === 'todo' ? 'soft' : KCOL[kd]})">${esc(st.label)}</span></div>
       <div class="meta"><span class="chip c-${kd}" style="margin-right:8px">${KLABEL[kd]}</span>${esc(t.repo)}${t.prd_ref ? ` · ${esc(t.prd_ref)}` : ''} · ${plural(t.attempts || 0, 'try').replace('trys', 'tries')} · ${fmt(t.tokens?.total)} tokens · ${money(t.spentUsd)}</div>
       ${why}
       ${['done', 'skipped'].includes(t.status) ? '' : `<form class="dact" data-hint="${esc(t.id)}"><input class="text" id="hintText" maxlength="2000" placeholder="Hint for the next worker on ${esc(t.id)}" aria-label="Hint for ${esc(t.id)}" value="${esc(hints[t.id] || '')}"><button class="btn sm" type="submit" data-mode="save">Save hint</button>${retryable ? '<button class="btn sm primary" type="submit" data-mode="retry">Hint + retry</button>' : ''}</form>`}
@@ -1065,12 +1148,14 @@ document.addEventListener('click', async (e) => {
   if (a === 'preempt') { await act('preempt', { id, pause: !!btn.dataset.pause }, btn); return; }
   await act(a, id ? { id } : {}, btn);
 });
-$('mapbox').addEventListener('mouseover', (e) => { const n = e.target.closest('.mnode'); const id = n?.dataset.task || null; if (id !== mapHover) { mapHover = id; focusMap(id); } });
-$('mapbox').addEventListener('mouseleave', () => { mapHover = null; focusMap(null); });
+$('mapbox').addEventListener('mouseover', (e) => { const n = e.target.closest('.mnode'); const id = n?.dataset.task || null; if (id !== mapHover) { mapHover = id; focusMap(mapFocus()); } });
+$('mapbox').addEventListener('mouseleave', () => { mapHover = null; focusMap(mapFocus()); });
+$('mapbox').addEventListener('focusin', (e) => { const n = e.target.closest('.mnode'); if (n) { mapHover = n.dataset.task; focusMap(mapFocus()); } });
+$('mapbox').addEventListener('focusout', () => { mapHover = null; focusMap(mapFocus()); });
 $('mapbox').addEventListener('keydown', (e) => { const n = e.target.closest('.mnode'); if (n && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openTask(n.dataset.task); } });
 // chart: hover shows a task, click pins it
-$('chart').addEventListener('mouseover', (e) => { const pt = e.target.closest('[data-pt]'); const id = pt?.dataset.pt || null; if (id !== chartHover) { chartHover = id; renderChart(state); mapHover = id; focusMap(id); hover = id; showRelations(state); } });
-$('chart').addEventListener('mouseleave', () => { chartHover = null; renderChart(state); mapHover = null; focusMap(null); hover = null; showRelations(state); });
+$('chart').addEventListener('mouseover', (e) => { const pt = e.target.closest('[data-pt]'); const id = pt?.dataset.pt || null; if (id !== chartHover) { chartHover = id; renderChart(state); mapHover = id; focusMap(mapFocus()); hover = id; showRelations(state); } });
+$('chart').addEventListener('mouseleave', () => { chartHover = null; renderChart(state); mapHover = null; focusMap(mapFocus()); hover = null; showRelations(state); });
 // drag a waiting task onto another row to put it before that row
 let dragId = null;
 $('rows').addEventListener('dragstart', (e) => { const r = e.target.closest('.trow[draggable="true"]'); if (!r) return; dragId = r.dataset.task; r.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId); });

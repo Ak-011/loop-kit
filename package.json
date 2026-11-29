@@ -1,6 +1,6 @@
 {
   "name": "loop-kit",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
   "description": "Autonomous PRD loop for Claude Code: task file, fresh agent per task, machine checks, independent review, phone notifications.",
   "type": "module",
