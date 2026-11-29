@@ -295,9 +295,17 @@
   .chart { position: relative; margin-top: 6px; }
   .chart svg.curve { position: absolute; left: 0; top: 0; overflow: visible; }
   .chart .pt { cursor: pointer; }
-  .live { position: absolute; top: 4px; width: 300px; background: var(--card); border: 1px solid var(--rule-solid); border-radius: 10px; padding: 12px 14px; display: grid; gap: 8px; z-index: 2; transition: left .2s ease-out; }
+  .live { position: absolute; top: 4px; width: 320px; background: var(--card); border: 1px solid var(--rule-solid); border-radius: 10px; padding: 12px 14px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; z-index: 2; transition: left .2s ease-out; }
+  .live { height: 222px; grid-template-rows: auto auto minmax(0, 1fr) auto auto; overflow: hidden; }
+  .live > * { min-width: 0; }
+  .live .rec span, .live .reason { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+  .live .stream { overflow: hidden; }
+  .live .rec, .live .reason, .live .ls { overflow-wrap: anywhere; }
+  .live .rec { font-size: 13px; line-height: 1.45; }
   .live.now { border-color: var(--accent); }
-  .live .lh { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+  .live .lh { display: flex; align-items: center; gap: 8px; justify-content: space-between; min-width: 0; }
+  .live .lh .lt { min-width: 0; flex: 1 1 auto; }
+  .live .lh .chip, .live .lh .pulse { flex: none; }
   .live .lt { font: 600 13.5px/1.3 var(--sans); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .live .lt .mono { font-weight: 500; color: var(--soft); margin-right: 6px; font-size: 12px; }
   .live .ls { font: 12.5px/1.35 var(--sans); }
@@ -530,7 +538,8 @@ function queueOrder(s) {
 }
 
 /* ---------- progress chart ---------- */
-let pinned = null, peek = null, cardH = 170;
+let pinned = null, peek = null;
+const CARD_H = 222; // fixed room for the card, so the curve never moves under the mouse
 function smoothPath(pts) {
   if (pts.length < 2) return pts.length ? `M${pts[0][0]},${pts[0][1]}` : '';
   let d = `M${pts[0][0]},${pts[0][1]}`;
@@ -542,13 +551,13 @@ function smoothPath(pts) {
   return d;
 }
 function renderChart(s) {
-  const box = $('chart'), W = box.clientWidth, H = cardH + 24 + 150;
+  const box = $('chart'), W = box.clientWidth, H = CARD_H + 24 + 150;
   box.style.height = H + 'px';
   const order = queueOrder(s), n = order.length;
   const c = s.counts;
   $('pBig').innerHTML = `${c.done}<span class="soft"> / ${c.total}</span><small>tasks done · ${s.prd.pct}% of the PRD</small>`;
   if (!n) { box.innerHTML = '<div class="empty">No tasks yet.</div>'; return; }
-  const top = cardH + 40, bottom = H - 34, padX = 28;
+  const top = CARD_H + 40, bottom = H - 34, padX = 28;
   const sizes = order.map((t) => Math.max(1, (t.acceptance || []).length));
   const maxS = Math.max(...sizes), minS = Math.min(...sizes);
   const x = (i) => (n === 1 ? W / 2 : padX + (i * (W - padX * 2)) / (n - 1));
@@ -565,7 +574,7 @@ function renderChart(s) {
     <path d="${smoothPath(pts)}" fill="none" stroke="var(--rule-solid)" stroke-width="3" stroke-linecap="round"/>`;
   if (lastLit >= 0) svg += `<path d="${smoothPath(pts.slice(0, lastLit + 1))}" fill="none" stroke="var(--ink)" stroke-width="3" stroke-linecap="round"/>`;
   if (fi >= 0) {
-    const [px, py] = pts[fi], cardBottom = cardH + 4;
+    const [px, py] = pts[fi], cardBottom = CARD_H + 4;
     svg += `<line x1="${px}" y1="${py - 12}" x2="${px}" y2="${cardBottom + 8}" stroke="var(--${isLive(order[fi], s) ? 'accent' : 'soft'})" stroke-width="1.5" stroke-dasharray="4,4" class="flow"/>
       <path d="M${px - 5},${cardBottom + 13} L${px},${cardBottom + 6} L${px + 5},${cardBottom + 13}" fill="none" stroke="var(--${isLive(order[fi], s) ? 'accent' : 'soft'})" stroke-width="1.5"/>`;
   }
@@ -585,7 +594,7 @@ function renderChart(s) {
     if (['todo', 'blocked'].includes(ft.status) || ft.paused) acts.push(`<button class="btn sm primary" data-act="prioritize" data-id="${esc(ft.id)}">Do next</button>`);
     if (ft.status === 'needs-human') acts.push(`<button class="btn sm primary" data-goto="${esc(ft.id)}">Answer</button>`);
     acts.push(`<button class="btn sm" data-open="${esc(ft.id)}">Open</button>`);
-    const cw = 300, left = Math.max(0, Math.min(W - cw, pts[fi][0] - cw / 2));
+    const cw = Math.min(320, W), left = Math.max(0, Math.min(W - cw, pts[fi][0] - cw / 2));
     card = `<div class="live ${live ? 'now' : ''}" style="left:${left}px" aria-live="polite">
       <div class="lh"><span class="lt"><span class="mono">${esc(ft.id)}</span>${esc(ft.title)}</span>${live ? '<span class="pulse"><i></i>live</span>' : `<span class="chip c-${kd}">${KLABEL[kd]}</span>`}</div>
       <div class="ls" style="color:var(--${kd === 'todo' ? 'soft' : KCOL[kd]})">${esc(st.label)}</div>
@@ -595,11 +604,9 @@ function renderChart(s) {
       ${ft.attempts || ft.tokens?.total ? `<div class="nums"><span>tries <b>${ft.attempts || 0}</b></span><span>tokens <b>${fmt(ft.tokens?.total)}</b></span><span>cost <b>${money(ft.spentUsd)}</b></span></div>` : ''}
       <div class="acts">${acts.join('')}</div></div>`;
   }
-  if (box.contains(document.activeElement) && document.activeElement.tagName === 'BUTTON') { const sig = svg + card; if (box.dataset.sig === sig) return; }
+  if (box.dataset.sig === svg + card) return; // unchanged: keep the DOM (and hover/focus) as is
   box.innerHTML = svg + card;
   box.dataset.sig = svg + card;
-  const h = box.querySelector('.live')?.offsetHeight;
-  if (h && Math.abs(h - cardH) > 4) { cardH = h; renderChart(s); } // keep the curve clear of the card
 }
 
 /* ---------- header & side ---------- */
