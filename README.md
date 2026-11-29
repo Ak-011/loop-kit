@@ -16,10 +16,7 @@ loop-kit is a Claude Code plugin. It takes a PRD, breaks it into small tasks wit
 
 The live monitor at `http://127.0.0.1:4400` (a demo run: one task done, one waiting on a question):
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/monitor-dark.png">
-  <img alt="loop-kit monitor: PRD progress, the progress line with the active task raised, the task map with each task's loop as dots, and the plan usage on the left" src="docs/screenshots/monitor-light.png">
-</picture>
+<img alt="loop-kit monitor: PRD progress, the progress line with the active task raised, the task map with each task's loop as dots, and the plan usage on the left" src="docs/screenshots/monitor-light.png">
 
 When the loop needs a decision it says so in red, with the question, the worker's recommendation and an answer box:
 
