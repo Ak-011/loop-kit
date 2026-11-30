@@ -4,7 +4,7 @@
 import { mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { paths, readTasks, readJson, writeJsonAtomic, appendJsonl } from './workspace.mjs';
-import { answerTask, addTaskHint, addNote, skipTask, retryTask, requestStop, pauseLoop, resumeLoop, pauseTask, resumeTask, prioritizeTask, approve, heartbeat, pidAlive, statusText } from './commands.mjs';
+import { answerTask, addTaskHint, addNote, skipTask, retryTask, requestStop, pauseLoop, resumeLoop, pauseTask, resumeTask, prioritizeTask, approve, heartbeat, pidAlive, statusText, runNow, isRunning } from './commands.mjs';
 import { send } from './notify.mjs';
 import { buildState } from './monitor-state.mjs';
 import { askSmall } from './agent.mjs';
@@ -16,6 +16,7 @@ export const HELP = [
   'go / stop',
   'pause / resume [ID]',
   'retry <ID> · skip <ID> · next <ID>',
+  'now <ID> [instead of <ID>]  run it in a free slot or in place of one',
   'note <text>  for every task',
 ].join('\n');
 
@@ -41,6 +42,11 @@ export function parseCommand(text, doc, hb) {
   }
   if ((m = t.match(/^(retry|skip|next)\s+(\S+)(?:\s+([\s\S]+))?$/i))) {
     return id(m[2]) ? { cmd: m[1].toLowerCase(), id: id(m[2]), text: m[3]?.trim() ?? '' } : { error: `No task ${m[2]}.` };
+  }
+  if ((m = t.match(/^(?:now|run now|run)\s+(\S+)(?:\s+(?:instead of|in place of|replace|for)\s+(\S+))?$/i))) {
+    if (!id(m[1])) return { error: `No task ${m[1]}.` };
+    if (m[2] && !id(m[2])) return { error: `No task ${m[2]}.` };
+    return { cmd: 'now', id: id(m[1]), replace: m[2] ? id(m[2]) : null };
   }
   if ((m = t.match(/^note[:\s]+([\s\S]+)$/i))) return { cmd: 'note', text: m[1].trim() };
   if ((m = t.match(/^([A-Za-z][\w]*-\d+)\s*[:,\-–]?\s+([\s\S]+)$/)) && id(m[1])) {
@@ -79,6 +85,17 @@ export async function runCommand(ws, c) {
       const { waitsFor } = await prioritizeTask(ws, c.id);
       return `${c.id} is next.${waitsFor.length ? ` It still needs ${waitsFor.map((w) => `${w.id} (${w.why})`).join(', ')}.` : ''}`;
     }
+    case 'now': {
+      const hb = heartbeat(ws), busy = hb?.workers?.map((w) => w.task) ?? (hb?.task ? [hb.task] : []);
+      if (c.replace && !isRunning(hb, c.replace)) return `${c.replace} is not running right now.`;
+      if (!c.replace && busy.length >= (hb?.maxParallel ?? 1) && isRunning(hb, busy[0])) {
+        await prioritizeTask(ws, c.id);
+        return `${c.id} is first in line. Every slot is busy (${busy.join(', ')}); send "now ${c.id} instead of ${busy[0]}" to start it right away.`;
+      }
+      const { waitsFor } = await runNow(ws, c.id, { replace: c.replace });
+      if (waitsFor.length) return `${c.id} is first in line but still needs ${waitsFor.map((w) => `${w.id} (${w.why})`).join(', ')}.`;
+      return c.replace ? `Stopping ${c.replace}; ${c.id} starts in its place. ${c.replace} keeps its work and runs again later.` : `${c.id} starts as soon as a slot is free.`;
+    }
     case 'note': await addNote(ws, c.text); return 'Noted; every next worker reads it.';
     case 'answer': await answerTask(ws, c.id, c.text); return `Got it. ${c.id} goes back in the queue with your answer.`;
     case 'hint': await addTaskHint(ws, c.id, c.text); return `Saved as a hint for ${c.id}; its next worker reads it.`;
@@ -98,14 +115,14 @@ export function progressText(ws) {
 
 // Plain-language messages: a small model reads the run's status and either answers or picks a command.
 // It may not skip or stop on its own; for those it tells the person what to send.
-const SAFE = new Set(['status', 'pause', 'resume', 'pause-task', 'resume-task', 'retry', 'next', 'note', 'answer', 'hint', 'approve']);
+const SAFE = new Set(['status', 'pause', 'resume', 'pause-task', 'resume-task', 'retry', 'next', 'now', 'note', 'answer', 'hint', 'approve']);
 export async function askLoop(ws, text, { ask = askSmall } = {}) {
   const prompt = `You answer messages a person sends from their phone about an autonomous coding loop. Reply in their language (Hinglish is fine), in at most 3 short lines.
 
 Current state of the run:
 ${progressText(ws)}
 
-Commands you may run for them: status, pause, resume, pause-task <ID>, resume-task <ID>, retry <ID>, next <ID>, note <text>, answer <ID> <text>, hint <ID> <text>, approve.
+Commands you may run for them: status, pause, resume, pause-task <ID>, resume-task <ID>, retry <ID>, next <ID>, now <ID> (start it in a free slot), note <text>, answer <ID> <text>, hint <ID> <text>, approve.
 Never run skip or stop yourself; if they want that, tell them to send "skip <ID>" or "stop".
 
 Their message: ${JSON.stringify(text)}
@@ -119,7 +136,7 @@ Answer with JSON only, no code fence: {"reply": "<your short answer>", "command"
   if (!c?.cmd) return String(j.reply ?? '').slice(0, 600) || HELP;
   if (!SAFE.has(c.cmd)) return `${j.reply ?? ''}\nSend "${c.cmd} ${c.id ?? ''}" yourself to do that.`.trim();
   const doc = readTasks(ws), id = doc.tasks.find((x) => x.id.toUpperCase() === String(c.id ?? '').toUpperCase())?.id;
-  if (/-task$|^(retry|next|answer|hint)$/.test(c.cmd) && !id) return j.reply || HELP;
+  if (/-task$|^(retry|next|now|answer|hint)$/.test(c.cmd) && !id) return j.reply || HELP;
   const done = await runCommand(ws, { cmd: c.cmd, id, text: c.text ?? '' });
   return `${j.reply ?? ''}\n${done ?? ''}`.trim().slice(0, 900);
 }

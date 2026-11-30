@@ -31,6 +31,7 @@ export function paths(ws) {
 
 export const DEFAULTS = {
   maxAttempts: 3,
+  maxParallel: 2,
   budget: { perTaskUsd: 3, perRunUsd: 50 },
   branch: 'loop/{run}',
   commitMessage: '[Feature]: {id} {title}',

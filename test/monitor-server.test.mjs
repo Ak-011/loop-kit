@@ -181,3 +181,21 @@ test('prioritize, move and preempt go through the action API', async () => {
     mon.close();
   }
 });
+
+test('run-now puts a task first and, with replace, stops a running parallel worker', async () => {
+  const { writeJsonAtomic } = await import('../plugin/lib/workspace.mjs');
+  const { ws, mon, post } = await boot([task('A'), task('B'), task('C')]);
+  try {
+    let r = await post({ action: 'run-now', id: 'C', replace: 'A' });
+    assert.equal(r.status, 409, 'nothing is running yet');
+    writeJsonAtomic(paths(ws).heartbeat, { pid: process.pid, state: 'running', task: 'A', workers: [{ task: 'A', stage: 'implement' }, { task: 'B', stage: 'verify' }], maxParallel: 2 });
+    r = await post({ action: 'run-now', id: 'C', replace: 'B' });
+    assert.equal(r.status, 200);
+    assert.equal(readTasks(ws).tasks[0].id, 'C');
+    assert.match(readFileSync(paths(ws).preempt, 'utf8'), /^B$/m, 'B is told to stop');
+    assert.equal((await post({ action: 'preempt', id: 'A' })).status, 200, 'any listed worker can be stopped');
+    assert.match(readFileSync(paths(ws).preempt, 'utf8'), /^A$/m);
+  } finally {
+    mon.close();
+  }
+});

@@ -1,5 +1,5 @@
 // Small state edits used by the CLI and the phone desk. All go through the tasks.json lock.
-import { writeFileSync, existsSync, mkdirSync, rmSync } from 'node:fs';
+import { writeFileSync, existsSync, mkdirSync, rmSync, appendFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { paths, updateTasks, readTasks, appendAnswer, readJson, writeJsonAtomic } from './workspace.mjs';
 import { counts } from './tasks.mjs';
@@ -130,12 +130,25 @@ export async function moveTask(ws, id, beforeId) {
 export async function preemptTask(ws, id, { pause = false } = {}) {
   if (pause) await pauseTask(ws, id);
   mkdirSync(paths(ws).state, { recursive: true });
-  writeFileSync(paths(ws).preempt, id);
+  appendFileSync(paths(ws).preempt, `${id}\n`); // one id per line: in parallel mode two can be stopped at once
+}
+
+// "Run this now": it goes to the front of the queue; with `replace`, that running task is
+// stopped (not paused) so this one takes its slot. The stopped one keeps its work and runs again later.
+export async function runNow(ws, id, { replace } = {}) {
+  const r = await prioritizeTask(ws, id);
+  if (replace && replace !== id) await preemptTask(ws, replace);
+  return r;
 }
 
 export function approve(ws) {
   mkdirSync(paths(ws).state, { recursive: true });
   writeFileSync(paths(ws).approve, now());
+}
+
+// Is this task being worked on right now (the single task, or one of the parallel workers)?
+export function isRunning(hb, id) {
+  return !!hb && pidAlive(hb.pid) && ['running', 'paused'].includes(hb.state) && (hb.workers?.length ? hb.workers.some((w) => w.task === id) : hb.task === id);
 }
 
 export function heartbeat(ws) {
@@ -162,7 +175,8 @@ export function statusText(ws) {
   const hb = heartbeat(ws);
   const alive = hb && pidAlive(hb.pid) && !['finished', 'stopped'].includes(hb.state);
   const holdNote = alive && hb.state === 'pending' && hb.holdUntil ? ` (plan on hold, starts ${new Date(hb.holdUntil).toLocaleTimeString([], { hour12: false })} unless stopped; \`loop-kit approve\` starts now)` : '';
-  const loopLine = alive ? `loop: ${hb.state}${hb.task ? ` ${hb.task} (${hb.role})` : ''}, round ${hb.round}${holdNote}` : `loop: not running${hb ? ` (last: ${hb.state})` : ''}`;
+  const now = hb?.workers?.length ? hb.workers.map((w) => `${w.task} (${w.stage ?? w.role ?? 'starting'})`).join(', ') : hb?.task ? `${hb.task} (${hb.role})` : '';
+  const loopLine = alive ? `loop: ${hb.state}${now ? ` ${now}` : ''}, round ${hb.round}${holdNote}` : `loop: not running${hb ? ` (last: ${hb.state})` : ''}`;
   const lines = [`${c.done}/${c.total} done · $${(doc.spentUsd ?? 0).toFixed(2)} spent · ${loopLine}`];
   const group = (status, label, fmt) => {
     const ts = doc.tasks.filter((t) => t.status === status);

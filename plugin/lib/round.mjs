@@ -6,6 +6,7 @@ import { paths, readTasks, updateTasks, appendProgress, appendJsonl, readJson } 
 import { pickNext, exitState } from './tasks.mjs';
 import { git, gitOk } from './exec.mjs';
 import { implementPrompt, reviewPrompt } from './prompts.mjs';
+import { ensureWorktree, removeWorktree, shelveWorktree, linkNames, forkPoint } from './worktree.mjs';
 
 const MAX_NOTES = 4000;
 const MAX_DIFF = 60_000;
@@ -25,31 +26,50 @@ export async function runRound({ ws, cfg, deps }) {
   if (exit !== 'runnable') return { state: exit };
 
   const picked = pickNext(doc);
-  const repoName = picked.repo;
-  const repo = cfg.repos[repoName];
+  const repo = cfg.repos[picked.repo];
   try {
-    prepareRepo(repo.path, cfg.branchName, doc.leftovers?.[repoName], picked.id);
+    prepareRepo(repo.path, cfg.branchName, doc.leftovers?.[picked.repo], picked.id);
   } catch (e) {
     return { state: 'error', message: e.message, task: picked.id };
   }
+  return runPicked({ ws, cfg, deps, id: picked.id, mode: 'inplace', dir: repo.path });
+}
 
+// Parallel mode: the task works in its own worktree; its commit lands on the loop branch through `lock`.
+export async function runInWorktree({ ws, cfg, deps, id, lock }) {
+  const t = byId(readTasks(ws), id);
+  let dir;
+  try {
+    dir = await ensureWorktree({ ws, cfg, repoName: t.repo, id, runShell: deps.runShell });
+  } catch (e) {
+    return { state: 'error', message: `${t.repo}: ${firstLine(e.message)}`, task: id };
+  }
+  return runPicked({ ws, cfg, deps, id, mode: 'worktree', dir, lock });
+}
+
+async function runPicked({ ws, cfg, deps, id, mode, dir, lock }) {
+  const p = paths(ws);
+  const repoName = byId(readTasks(ws), id).repo;
+  // agents, prompts and checks see the folder the task works in
+  const repo = { ...cfg.repos[repoName], path: dir };
+  const tcfg = mode === 'inplace' ? cfg : { ...cfg, repos: { ...cfg.repos, [repoName]: repo } };
   let attempt = 0;
   await updateTasks(ws, (d) => {
-    const t = byId(d, picked.id);
+    const t = byId(d, id);
     t.status = 'doing';
     t.attempts = (t.attempts ?? 0) + 1;
     t.startedAt ??= deps.now();
     attempt = t.attempts;
-    d.leftovers = { ...(d.leftovers ?? {}), [repoName]: picked.id };
+    if (mode === 'inplace') d.leftovers = { ...(d.leftovers ?? {}), [repoName]: id };
   });
-  const task = byId(readTasks(ws), picked.id);
+  const task = byId(readTasks(ws), id);
   mkdirSync(p.results, { recursive: true });
-  const ctx = { ws, cfg, deps, task, repoName, repo, attempt };
+  const ctx = { ws, cfg: tcfg, deps, task, repoName, repo, attempt, mode, main: cfg.repos[repoName], lock };
 
   // 1. implement
   const implResult = join(p.results, `${task.id}-${attempt}-implement.json`);
   rmSync(implResult, { force: true });
-  const impl = await callAgent(ctx, 'implement', implementPrompt({ ws, cfg, task, repoName, resultPath: implResult }), implResult);
+  const impl = await callAgent(ctx, 'implement', implementPrompt({ ws, cfg: tcfg, task, repoName, resultPath: implResult }), implResult);
   if (impl.error) return agentError(ctx, 'implementer', impl.error);
   const result = impl.result;
   if (!result) return fail(ctx, 'agent wrote no result file');
@@ -59,20 +79,21 @@ export async function runRound({ ws, cfg, deps }) {
   // 2. verify: the loop runs the commands itself, it never trusts "tests pass" from the agent
   const commands = [...new Set([task.verify, repo.check].filter(Boolean))];
   for (const cmd of commands) {
-    const r = await deps.runShell(cmd, { cwd: repo.path, timeoutMs: cfg.verifyTimeoutMin * 60_000 });
+    const r = await deps.runShell(cmd, { cwd: repo.path, timeoutMs: cfg.verifyTimeoutMin * 60_000, task: task.id });
     appendJsonl(p.checks, { at: deps.now(), task: task.id, attempt, cmd, code: r.code, ms: r.ms });
     if (r.code !== 0) return fail(ctx, `verify failed (${cmd}, exit ${r.code}):\n${tail(r.output, 1500)}`);
   }
 
   // 3. independent review of the diff against the acceptance criteria
   git(repo.path, 'add', '-A');
+  if (mode === 'worktree') gitOk(repo.path, 'reset', '-q', '--', ...linkNames(ctx.main)); // never commit the borrowed links
   const diff = git(repo.path, 'diff', '--cached');
   const reviewResult = join(p.results, `${task.id}-${attempt}-review.json`);
   rmSync(reviewResult, { force: true });
   const rev = await callAgent(
     ctx,
     'review',
-    reviewPrompt({ ws, cfg, task, repoName, diff: diff.length > MAX_DIFF ? diff.slice(0, MAX_DIFF) + '\n…(diff cut)…' : diff, resultPath: reviewResult }),
+    reviewPrompt({ ws, cfg: tcfg, task, repoName, diff: diff.length > MAX_DIFF ? diff.slice(0, MAX_DIFF) + '\n…(diff cut)…' : diff, resultPath: reviewResult }),
     reviewResult,
   );
   if (rev.error) return agentError(ctx, 'reviewer', rev.error);
@@ -85,10 +106,17 @@ export async function runRound({ ws, cfg, deps }) {
   let sha = null;
   if (diff.trim()) {
     const msg = cfg.commitMessage.replaceAll('{id}', task.id).replaceAll('{title}', task.title);
-    const r = await deps.runShell(`git commit -q -m ${shellQuote(msg)}`, { cwd: repo.path, timeoutMs: 15 * 60_000 });
+    const r = await deps.runShell(`git commit -q -m ${shellQuote(msg)}`, { cwd: repo.path, timeoutMs: 15 * 60_000, task: task.id });
     if (r.code !== 0) return fail(ctx, `commit refused by the repo's hooks:\n${tail(r.output, 1500)}`);
     sha = git(repo.path, 'rev-parse', '--short', 'HEAD');
+    if (mode === 'worktree') {
+      const ig = await integrate(ctx, forkPoint(repo.path, cfg.branchName), git(repo.path, 'rev-parse', 'HEAD'));
+      if (ig.dirty) return fail(ctx, ig.dirty);
+      if (ig.retry) return retryOnLatest(ctx, ig.retry);
+      sha = ig.sha;
+    }
   }
+  if (mode === 'worktree') removeWorktree(ctx.main, repo.path);
   await updateTasks(ws, (d) => {
     const t = byId(d, task.id);
     t.status = 'done';
@@ -155,7 +183,7 @@ async function agentError(ctx, who, error) {
       t.status = 'todo';
       t.attempts = Math.max(0, (t.attempts ?? 1) - 1);
       t.notes = trimNotes(`${t.notes ?? ''}\n[stopped by you] during ${who}`);
-      if (!isDirty(repo.path)) clearLeftovers(d, repoName, task.id);
+      keepLeftovers(ctx, d);
     });
     return { state: 'continue', task: task.id, outcome: 'preempted' };
   }
@@ -166,7 +194,7 @@ async function agentError(ctx, who, error) {
     const t = byId(d, task.id);
     t.status = 'todo';
     t.attempts = Math.max(0, (t.attempts ?? 1) - 1);
-    if (!isDirty(repo.path)) clearLeftovers(d, repoName, task.id);
+    keepLeftovers(ctx, d);
   });
   return { state: kind === 'fatal' ? 'error' : 'backoff', message: `${who}: ${firstLine(error)}`, task: task.id };
 }
@@ -182,11 +210,11 @@ async function fail(ctx, reason) {
       blocked = true;
       t.status = 'blocked';
       t.blockedReason = firstLine(reason);
-      stashIfDirty(repo.path, `loop-kit blocked ${task.id}`);
+      shelve(ctx, 'blocked');
       clearLeftovers(d, repoName, task.id);
     } else {
       t.status = 'todo';
-      if (!isDirty(repo.path)) clearLeftovers(d, repoName, task.id);
+      keepLeftovers(ctx, d);
     }
   });
   if (blocked) {
@@ -203,14 +231,71 @@ async function park(ctx, question) {
     t.question = question;
     t.askedAt = deps.now();
     t.attempts = Math.max(0, (t.attempts ?? 1) - 1); // asking is not a failed attempt
-    stashIfDirty(repo.path, `loop-kit parked ${task.id}`);
+    shelve(ctx, 'parked');
     clearLeftovers(d, repoName, task.id);
   });
   await deps.notify({ kind: 'needs-human', title: `${task.id} needs your answer`, message: question });
   return { state: 'continue', task: task.id, outcome: 'needs-human' };
 }
 
-function prepareRepo(dir, branch, leftoverOwner, taskId) {
+// Cherry-pick the task's commits (base..head, usually one) onto the loop branch in the main
+// checkout. When another task landed since this one started, the repo check runs again on the combined code.
+async function integrate(ctx, base, fullSha) {
+  const { cfg, deps, task, main, ws } = ctx;
+  return ctx.lock(async () => {
+    if (isDirty(main.path)) return { dirty: `commit: ${main.path} has uncommitted changes the loop did not make; commit or stash them` };
+    const head = git(main.path, 'rev-parse', 'HEAD');
+    try {
+      git(main.path, 'cherry-pick', `${base}..${fullSha}`);
+    } catch (e) {
+      gitOk(main.path, 'cherry-pick', '--abort');
+      return { retry: `conflicts with work that landed meanwhile: ${firstLine(String(e.stderr || e.message))}` };
+    }
+    if (head !== base && main.check) {
+      const r = await deps.runShell(main.check, { cwd: main.path, timeoutMs: cfg.verifyTimeoutMin * 60_000, task: task.id });
+      appendJsonl(paths(ws).checks, { at: deps.now(), task: task.id, attempt: ctx.attempt, cmd: `${main.check} (after merging)`, code: r.code, ms: r.ms });
+      if (r.code !== 0) {
+        git(main.path, 'reset', '-q', '--hard', head);
+        return { retry: `the repo check failed after merging with work that landed meanwhile:\n${tail(r.output, 1200)}` };
+      }
+    }
+    return { sha: git(main.path, 'rev-parse', '--short', 'HEAD') };
+  });
+}
+
+// Start the task again on the newest loop branch. The first two times it does not use up a try.
+async function retryOnLatest(ctx, reason) {
+  const { ws, task, repo, main } = ctx;
+  let counts = false;
+  await updateTasks(ws, (d) => {
+    const t = byId(d, task.id);
+    t.conflicts = (t.conflicts ?? 0) + 1;
+    counts = t.conflicts > 2;
+  });
+  if (counts) {
+    // keep the work as a patch, then let the next try start from the newest code
+    shelveWorktree(ws, main, repo.path, task.id, `conflict-${ctx.attempt}`, ctx.cfg.branchName);
+    return fail(ctx, `commit: ${reason}`);
+  }
+  removeWorktree(main, repo.path);
+  await updateTasks(ws, (d) => {
+    const t = byId(d, task.id);
+    t.status = 'todo';
+    t.attempts = Math.max(0, (t.attempts ?? 1) - 1);
+    t.notes = trimNotes(`${t.notes ?? ''}\n[retry on latest] ${firstLine(reason)}`);
+  });
+  return { state: 'continue', task: task.id, outcome: 'retry-latest' };
+}
+
+// Put a task's unfinished work aside (parked or blocked).
+function shelve(ctx, label) {
+  if (ctx.mode === 'worktree') { if (existsSync(ctx.repo.path)) shelveWorktree(ctx.ws, ctx.main, ctx.repo.path, ctx.task.id, label, ctx.cfg.branchName); }
+  else stashIfDirty(ctx.repo.path, `loop-kit ${label} ${ctx.task.id}`);
+}
+// Only the in-place mode tracks leftovers in the shared checkout.
+const keepLeftovers = (ctx, d) => { if (ctx.mode === 'inplace' && !isDirty(ctx.repo.path)) clearLeftovers(d, ctx.repoName, ctx.task.id); };
+
+export function prepareRepo(dir, branch, leftoverOwner, taskId) {
   if (!gitOk(dir, 'rev-parse', '--git-dir')) throw new Error(`${dir} is not a git repository`);
   if (isDirty(dir)) {
     if (leftoverOwner && leftoverOwner !== taskId) {

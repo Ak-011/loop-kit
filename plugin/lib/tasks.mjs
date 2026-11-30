@@ -56,11 +56,12 @@ function findCycle(tasks) {
   return null;
 }
 
-export function pickNext(doc) {
+// `busy` holds ids already being worked on (parallel mode), so two workers never take the same task.
+export function pickNext(doc, busy = new Set()) {
   const byId = new Map(doc.tasks.map((t) => [t.id, t]));
   return (
     doc.tasks.find(
-      (t) => t.status === 'todo' && !t.paused && (t.depends_on ?? []).every((dep) => FINISHED.has(byId.get(dep)?.status)),
+      (t) => t.status === 'todo' && !t.paused && !busy.has(t.id) && (t.depends_on ?? []).every((dep) => FINISHED.has(byId.get(dep)?.status)),
     ) ?? null
   );
 }

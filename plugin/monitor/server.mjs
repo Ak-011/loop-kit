@@ -11,7 +11,7 @@ import { writeJsonAtomic } from '../lib/workspace.mjs';
 import { paths, loadProject, loadUser } from '../lib/workspace.mjs';
 import { makeNotifier } from '../lib/notify.mjs';
 import { startInbox } from '../lib/inbox.mjs';
-import { answerTask, addNote, addTaskHint, skipTask, retryTask, requestStop, approve, heartbeat, pidAlive, pauseLoop, resumeLoop, pauseTask, resumeTask, prioritizeTask, moveTask, preemptTask } from '../lib/commands.mjs';
+import { answerTask, addNote, addTaskHint, skipTask, retryTask, requestStop, approve, heartbeat, pidAlive, pauseLoop, resumeLoop, pauseTask, resumeTask, prioritizeTask, moveTask, preemptTask, runNow, isRunning } from '../lib/commands.mjs';
 import { spawn } from 'node:child_process';
 import { openSync, mkdirSync } from 'node:fs';
 
@@ -121,9 +121,17 @@ export function startMonitor(ws, { port, host = '127.0.0.1', log = console.log, 
           case 'move':
             await moveTask(ws, String(id), body.before ? String(body.before) : null);
             return send(res, 200, { ok: true, message: `${id} moved` });
+          case 'run-now': {
+            // to the front of the queue; `replace` names a running task to stop so this one takes its slot
+            const hb = heartbeat(ws), replace = body.replace ? String(body.replace) : null;
+            if (replace && !isRunning(hb, replace)) return send(res, 409, { error: `${replace} is not running right now` });
+            const { waitsFor } = await runNow(ws, String(id), { replace });
+            if (waitsFor.length) return send(res, 200, { ok: true, message: `${id} is first in line, but it still waits for ${waitsFor.map((w) => `${w.id} (${w.why})`).join(', ')}` });
+            return send(res, 200, { ok: true, message: replace ? `Stopping ${replace}; ${id} starts in its place` : `${id} starts as soon as a slot is free` });
+          }
           case 'preempt': {
             const hb = heartbeat(ws);
-            if (!hb || !pidAlive(hb.pid) || hb.state !== 'running' || hb.task !== id) return send(res, 409, { error: `${id} is not running right now` });
+            if (!isRunning(hb, id)) return send(res, 409, { error: `${id} is not running right now` });
             await preemptTask(ws, String(id), { pause: !!body.pause });
             return send(res, 200, { ok: true, message: `Stopping ${id} now; the loop picks the next task` });
           }

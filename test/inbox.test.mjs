@@ -98,3 +98,11 @@ test('plain-language messages go to a small model, which may run safe commands b
   assert.equal(readTasks(ws).tasks[0].status, 'todo', 'not skipped');
   assert.match(await askLoop(ws, 'x', { ask: async () => null }), /Didn't get that/);
 });
+
+test('now <ID> [instead of <ID>] parses to a run-now command', async () => {
+  const { parseCommand } = await import('../plugin/lib/inbox.mjs');
+  const doc = { tasks: [{ id: 'FE-1', status: 'todo' }, { id: 'FE-2', status: 'doing' }] };
+  assert.deepEqual(parseCommand('now fe-1', doc, null), { cmd: 'now', id: 'FE-1', replace: null });
+  assert.deepEqual(parseCommand('now FE-1 instead of fe-2', doc, null), { cmd: 'now', id: 'FE-1', replace: 'FE-2' });
+  assert.match(parseCommand('now FE-9', doc, null).error, /No task FE-9/);
+});

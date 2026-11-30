@@ -106,6 +106,14 @@ Before you leave, open a terminal tab in the workspace and run `loop-kit desk`. 
 5. **Commit** on `loop/<run>` with `[Feature]: <id> <title>`. The repo's own commit hooks are one more gate.
 6. A failure goes back to `todo` with the reason in its notes (the next attempt reads them). After `maxAttempts` (3) the task is **blocked**: its leftovers are stashed and you are notified.
 
+### Two tasks at once
+
+By default the loop works on **two tasks at the same time** (`maxParallel`). A task only starts when everything it depends on is done, so the tasks running side by side never wait on each other. Each one works in its own git worktree under `.loop/worktrees/`, never in your checkout; `node_modules` and untracked `.env` files are linked in from the main checkout, so nothing is installed twice.
+
+When a task passes, its commit is cherry-picked onto `loop/<run>`, one task at a time. If another task landed in the meantime, the repo's `check` runs again on the combined code. A conflict or a red check sends the task back to run again on the newest code, and the first two times that does not use up an attempt.
+
+In the monitor, **ready** tasks (everything they need is done) are the ones a free slot can take. Hover any task on the map for **Run now** (straight into a free slot, or *Run now instead of FE-09*, which stops that one; it keeps its work and runs again later), **Do next**, **Pause** or **Stop**. The same from a terminal or the phone: `loop-kit now FE-11 --instead-of FE-09`, or `now FE-11 instead of FE-09` in ntfy. Set `maxParallel` to `1` for the old behaviour: one task at a time, in the checkout itself.
+
 When only questions and blocked tasks are left, the loop **waits** (polling every 30 s) instead of exiting, so an answer from your phone resumes it. Auth or credit errors stop the loop at once without using up attempts; rate limits back off.
 
 ## Answering from your phone
@@ -119,6 +127,7 @@ When only questions and blocked tasks are left, the loop **waits** (polling ever
 | `status` | replies with the status |
 | `go` / `stop` | starts the plan on hold / stops the loop |
 | `pause` / `resume` [ID] · `retry ID` · `skip ID` · `next ID` | the same as the commands |
+| `now FE-11` / `now FE-11 instead of FE-09` | runs FE-11 in a free slot, or in place of FE-09 |
 | `note always use the sandbox store` | a note every future worker reads |
 
 Your topic name is the password for this, so keep it private.
@@ -143,7 +152,7 @@ Your topic name is the password for this, so keep it private.
 loop-kit setup | doctor [--checks]
 loop-kit init [dir] | detect <repo...> | validate | start [--background] [--hold <min>] [--once] | status [--json]
 loop-kit monitor | desk [--new-window]
-loop-kit answer <ID> "<answer>" | note "<text>" | skip <ID> | retry <ID> | next <ID> | stop-task <ID>
+loop-kit answer <ID> "<answer>" | note "<text>" | skip <ID> | retry <ID> | next <ID> | now <ID> [--instead-of <ID>] | stop-task <ID>
 loop-kit pause [ID] | resume [ID] | approve | stop | notify-test
 ```
 
@@ -155,6 +164,9 @@ loop-kit pause [ID] | resume [ID] | approve | stop | notify-test
 | `repos.<name>.path` / `.check` / `.method` | (required) / (required) / `none` | repo folder relative to the workspace, the command that must stay green, and a hint: `pstack`, `superpowers` or `none` |
 | `budget.perTaskUsd` / `perRunUsd` | 3 / 50 | `--max-budget-usd` per agent call; the loop stops when the run total is reached |
 | `maxAttempts` | 3 | failed attempts before a task is blocked |
+| `maxParallel` | 2 | tasks worked on at the same time, each in its own worktree; `1` works in the checkout, one task at a time |
+| `repos.<name>.worktreeLinks` | `["node_modules"]` | folders linked from the main checkout into each worktree (untracked `.env*` files are always linked). Add nested ones for monorepos, e.g. `"apps/web/node_modules"` |
+| `repos.<name>.worktreeSetup` | none | a command run once in each new worktree, when links are not enough (e.g. `npm ci`) |
 | `commitMessage` | `[Feature]: {id} {title}` | must satisfy your repos' commit hooks |
 | `permissionMode` | `auto` | Claude Code permission mode for agents |
 | `model` | Claude Code default | model for agents |

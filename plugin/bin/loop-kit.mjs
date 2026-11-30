@@ -12,7 +12,7 @@ import { runLoop } from '../lib/loop.mjs';
 import { runClaude } from '../lib/agent.mjs';
 import { makeNotifier, send } from '../lib/notify.mjs';
 import { runShell, git } from '../lib/exec.mjs';
-import { answerTask, skipTask, retryTask, addNote, requestStop, statusText, initWorkspace, heartbeat, pidAlive, approve, pauseLoop, resumeLoop, pauseTask, resumeTask, prioritizeTask, preemptTask } from '../lib/commands.mjs';
+import { answerTask, skipTask, retryTask, addNote, requestStop, statusText, initWorkspace, heartbeat, pidAlive, approve, pauseLoop, resumeLoop, pauseTask, resumeTask, prioritizeTask, preemptTask, runNow, isRunning } from '../lib/commands.mjs';
 import { detectRepo } from '../lib/detect.mjs';
 import { checkTools, checkUser, checkWorkspace, formatRows, wrapperScript, newTopic } from '../lib/doctor.mjs';
 import { buildState } from '../lib/monitor-state.mjs';
@@ -45,6 +45,7 @@ While it runs (from the desk or a terminal):
   loop-kit pause [ID]                 hold the loop after this step, or hold just one task
   loop-kit resume [ID]                carry on (the loop, or that task)
   loop-kit next <ID>                  put a task first in the queue (with what it waits for)
+  loop-kit now <ID> [--instead-of ID]  run a task as soon as a slot is free, or in place of a running one
   loop-kit stop-task <ID>             stop the running task now and pause it
   loop-kit approve                    start now instead of waiting out the hold
   loop-kit stop                       stop after the current step (or cancel during the hold)
@@ -53,7 +54,7 @@ While it runs (from the desk or a terminal):
 Options: --ws <dir> picks the workspace (default: nearest folder with loop.config.json).`;
 
 // ---------- args ----------
-const VALUE_FLAGS = new Set(['ws', 'run', 'channel', 'topic', 'server', 'webhook', 'port', 'hold']);
+const VALUE_FLAGS = new Set(['ws', 'run', 'channel', 'topic', 'server', 'webhook', 'port', 'hold', 'instead-of']);
 const argv = process.argv.slice(2);
 const cmd = argv[0] && !argv[0].startsWith('--') ? argv.shift() : 'help';
 const flags = {};
@@ -288,10 +289,17 @@ Next:
     const { waitsFor } = await prioritizeTask(ws(), pos[0]);
     console.log(waitsFor.length ? `${pos[0]} is first in line, but it still waits for ${waitsFor.map((w) => `${w.id} (${w.why})`).join(', ')}.` : `${pos[0]} is next in line.`);
   },
+  now: async () => {
+    if (!pos[0]) die('usage: loop-kit now <ID> [--instead-of <RUNNING-ID>]');
+    const w = ws(), replace = flags['instead-of'] ? String(flags['instead-of']) : null;
+    if (replace && !isRunning(heartbeat(w), replace)) die(`${replace} is not running right now.`);
+    const { waitsFor } = await runNow(w, pos[0], { replace });
+    console.log(waitsFor.length ? `${pos[0]} is first in line, but it still waits for ${waitsFor.map((x) => `${x.id} (${x.why})`).join(', ')}.` : replace ? `Stopping ${replace}; ${pos[0]} starts in its place.` : `${pos[0]} starts as soon as a slot is free.`);
+  },
   'stop-task': async () => {
     if (!pos[0]) die('usage: loop-kit stop-task <ID>');
     const w = ws(), hb = heartbeat(w);
-    if (!hb || hb.task !== pos[0] || hb.state !== 'running') die(`${pos[0]} is not running right now.`);
+    if (!isRunning(hb, pos[0])) die(`${pos[0]} is not running right now.`);
     await preemptTask(w, pos[0], { pause: true });
     console.log(`Stopping ${pos[0]} now and pausing it; \`loop-kit resume ${pos[0]}\` brings it back.`);
   },
