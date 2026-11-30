@@ -2,33 +2,41 @@
 
 Hand Claude Code a PRD, walk away, and come back to finished, reviewed, locally committed work. The loop pings your phone when it needs a decision.
 
-loop-kit is a Claude Code plugin. It takes a PRD, breaks it into small tasks with testable acceptance criteria, and works through them one by one:
+loop-kit is a Claude Code plugin. It takes a PRD, breaks it into small tasks with testable acceptance criteria, and works through them, **two at a time** when they don't depend on each other:
 
 - **A fresh agent per task**, so no context rot. What earlier tasks learned is passed on in `progress.md`.
+- **Two tasks at once.** Tasks that don't wait on each other run side by side, each in its own git worktree, so they never step on your checkout or on each other. Their commits land on the loop branch one at a time; a clash makes the task run again on the newest code.
 - **Machine checks decide "done".** The loop runs each task's verify command and the repo's check itself; it never takes the agent's word for it.
 - **An independent reviewer** (another fresh agent) reads the diff against the acceptance criteria.
 - **Local commits only**, on a `loop/<run>` branch. `git push` is blocked; pushing stays with you.
 - **It doesn't get stuck on you.** A question parks that task, notifies your phone and the loop moves on. Three failed attempts block the task and notify you.
-- **Phone first:** push notifications (ntfy or Slack) you can reply to in the ntfy app, plus a *desk*: a Claude Code Remote Control session you talk to from the Claude app ("status?", "B: use the blue one").
-- **A live monitor** at `http://127.0.0.1:4400`, updated every second: **PRD progress** by the PRD's own sections (acceptance points done, and sections no task covers), every task's own loop (pick, implement, verify, review, commit) in one view with dependency lines between tasks, tokens per task and per run, your Claude plan usage, and buttons to answer, pause or resume a task or the whole loop, retry, skip, stop and start. Each task opens in tabs (overview, attempts, activity, tokens, conversation), and you can leave a **hint** for the next worker on that task, or hint and retry in one click. The **task map** draws the tasks the way the README's architecture diagram does: one box per task (status tag, title, its own five-step loop as dots) and arrows for "this must finish first", routed so no arrow passes behind a box; hover a task to light up its connections, or switch to the List view. A progress chart shows every task as a point on one line (done in ink, the rest in grey); hover or click a point and a live card opens over it with what that task is doing right now. **Change the order any time**: Do next (from the chart, a row or the task panel) puts a task first, together with the unfinished tasks it waits for, or drag a waiting task above another. **Stop now** stops the agent on the running task (the attempt is given back) so another task can go first. Keys: `j`/`k` move, `enter` open, `a` answer, `?` shortcuts. A watchdog tells you if the loop dies or stalls.
+- **You stay in charge of the order.** *Run now* puts a task into a free slot, or in place of a running one (that one keeps its work and runs again later). *Do next*, *Pause* and *Stop* work the same way, from the monitor, a terminal or your phone.
+- **Phone first:** push notifications (ntfy or Slack) you can reply to in the ntfy app (`status`, `FE-04 yes`, `now FE-11`, or just ask "kitna hua?"), plus a *desk*: a Claude Code Remote Control session you talk to from the Claude app.
+- **A live monitor** at `http://127.0.0.1:4400`, updated every second. See below.
 
 ## What it looks like
 
-The live monitor at `http://127.0.0.1:4400` (a demo run: one task done, one waiting on a question):
+The live monitor (a demo run: two tasks running side by side, one question and one blocked task waiting for you). At the top: tasks done, how much of the PRD is covered, what needs you and the spend. The black **Now** card shows every task that is running, which step it is on (pick, build, verify, review, commit) and what comes after:
 
-<img alt="loop-kit monitor: PRD progress, the progress line with the active task raised, the task map with each task's loop as dots, and the plan usage on the left" src="docs/screenshots/monitor-light.png">
+<img alt="loop-kit monitor: run in numbers, the task line, and the Now card with two tasks running side by side" src="docs/screenshots/overview.png">
 
-When the loop needs a decision it says so in red, with the question, the worker's recommendation and an answer box:
+The **task map** draws one box per task and an arrow for "this must finish first". **Ready** tasks (everything they need is done) are the ones a free slot can take. Hover a task to light up what it waits for and what it unlocks, and act on it right there: *Run now* (or *Run now instead of* a running task), *Do next*, *Pause*, *Stop now*:
 
-<img alt="The loop is waiting for you: a question card with a recommended answer and Send buttons" src="docs/screenshots/needs-you.png">
+<img alt="The task map with the hover toolbar: Run now instead of WEB-03, Run now instead of API-04, Do next, Pause" src="docs/screenshots/map-run-now.png">
 
-Click any task for its panel: its own loop, actions (answer, pause, do next, stop now, hint + retry) and tabs for tries, activity, tokens and the conversation:
+When a task asks something or gets blocked, it shows up in red with the question, the worker's recommendation and an answer box, or the reason and Retry / Skip:
 
-<img alt="Task panel for D-02 with its loop, the question, a hint box, acceptance points and dependencies" src="docs/screenshots/task-panel.png">
+<img alt="Needs your attention: a question with a recommended answer, and a blocked task with Retry and Skip" src="docs/screenshots/questions.png">
 
-It opens in light. The switch at the top right picks Light, Dark or Auto (follows your system) and remembers it. It works on a phone too:
+Click any task for its panel: its own five steps, actions (stop now, pause, run now, do next, hint + retry) and tabs for tries, activity, tokens and the conversation:
 
-<img alt="The monitor on a phone" src="docs/screenshots/phone.png" width="320">
+<img alt="Task panel for WEB-03: running the checks, live tool calls, acceptance points and dependencies" src="docs/screenshots/panel.png">
+
+Below that: PRD progress by the PRD's own sections, the room left in your Claude plan and the run budget, the latest commit with the newest checks, the activity feed, and a note box for every worker. It opens in light; the switch at the top right picks Light, Dark or Auto and remembers it. It works on a phone too:
+
+<img alt="The monitor in dark mode" src="docs/screenshots/dark.png">
+
+<img alt="The monitor on a phone" src="docs/screenshots/mobile.png" width="320">
 
 ## How it fits together
 

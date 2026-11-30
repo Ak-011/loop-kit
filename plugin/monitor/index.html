@@ -203,8 +203,9 @@
   .stat .foot { margin: auto 0 0; font: 500 12px/1.35 var(--sans); color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .stat .tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: auto; }
   .stat .meter { margin-top: auto; }
-  .spark { position: absolute; right: 16px; bottom: 18px; width: 46%; height: 46px; overflow: visible; }
-  .stat .foot.withspark { max-width: 50%; white-space: normal; }
+  .spark { position: absolute; right: 16px; bottom: 18px; width: 40%; height: 46px; overflow: visible; }
+  .stat .foot.withspark { max-width: 54%; white-space: normal; }
+  .stat .foot .nw { white-space: nowrap; }
 
   /* now card */
   .nowcard { display: flex; flex-direction: column; gap: 14px; }
@@ -810,7 +811,7 @@ function renderStats(s) {
   const c = s.counts, P = s.prd;
   $('pBig').innerHTML = `${c.done}<small>/ ${c.total}</small>`;
   const live = liveIds(s);
-  $('pFoot').textContent = live.length ? `Working on ${live.join(' and ')}` : c.total && c.done === c.total ? 'All tasks finished' : `${c.total ? Math.round((c.done / c.total) * 100) : 0}% of the tasks`;
+  $('pFoot').innerHTML = live.length ? `Working on ${live.map((x) => `<span class="nw">${esc(x)}</span>`).join(' and ')}` : c.total && c.done === c.total ? 'All tasks finished' : `${c.total ? Math.round((c.done / c.total) * 100) : 0}% of the tasks`;
   const sp = $('spark'), costs = queueOrder(s).filter((t) => t.status === 'done').map((t) => t.spentUsd || 0);
   sp.setAttribute('viewBox', '0 0 160 46'); sp.setAttribute('preserveAspectRatio', 'none');
   setHtml(sp, sparkSvg(costs));
